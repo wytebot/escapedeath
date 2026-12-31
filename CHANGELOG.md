@@ -11,3 +11,4 @@ Background music loops (future bass track) and plays after the first tap or key 
 Glow special move (Y key, touch button): 6 seconds of golden aura during which traps cannot hurt the runner, 12 second cooldown.
 
 PWA: custom app icon set (glowing sun and runner, including maskable and favicon), web manifest with shortcut, and a service worker for offline play. Installable from supported browsers.
+Ads: vignette ad (zone 12608240) on menu pages, two menu slots and one above the loading bar. Shown at most once every 10 minutes, never on the death, pause or reset screens, and never during play. Empty slots collapse.

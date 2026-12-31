@@ -12,3 +12,6 @@ Deaths: blocks, crushers, blades and the pendulum burst the runner; sharp points
 
 ## Installable app (PWA)
 Serve the folder over HTTPS (or localhost), then use "Install app" or "Add to Home Screen" in your browser. Icons are in `icons/`, the manifest is `manifest.webmanifest`, and `sw.js` caches the game so it works offline after the first visit. Bump `VERSION` in `sw.js` when you change the game so players get the update.
+
+## Ads
+The vignette ad (zone 12608240) loads on menu and loading screens only, at most once every 10 minutes, and never on the death, pause or reset screens or during play. The first ad waits 10 minutes after the first visit. Change `AD_GAP` or `AD_OFF` near the top of the script to tune it, or remove the `adMaybe` call to turn ads off.

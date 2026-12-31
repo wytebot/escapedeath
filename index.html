@@ -1,7 +1,4 @@
-<!doctype html><html lang="en"><head>
-<meta name="monetag" content="b8ef5e32d8940e8882f2a9bb0f887dff">
-<script>(function(s){s.dataset.zone='12608240',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
-<meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Escape Death</title>
 <meta name="claude:search" content="A silhouette parkour platformer in the browser. Run, jump, slide and use special moves to dodge traps across six rooftop levels with stairs, stacked decks, tricky traps and checkpoints.">
@@ -33,7 +30,8 @@ h1{text-transform:uppercase;font-weight:800;text-shadow:3px 3px 0 #c2185b}#menu.
 .pad button{transition:transform .12s;box-shadow:0 3px 0 #0b0718;border-radius:8px}.pad button:hover,.pad button:focus-visible{transform:scale(1.05)}
 .pad button.main{background:#ffd23f;color:#161032;border-color:#fff1e6;font-size:24px}
 #menu.died{background:#3a0a1ee6}#menu.done{background:radial-gradient(#8a5a1ee6,#161032f2 70%)}
-.bar{width:min(320px,70%);height:8px;border:1px solid #fff1e6;border-radius:8px;overflow:hidden;flex-shrink:0}.bar i{display:block;height:100%;background:#ffd23f;animation:fill 1.6s linear both}@keyframes fill{from{width:0}}
+.bar{width:min(320px,70%);height:8px;border:1px solid #fff1e6;border-radius:8px;overflow:hidden;flex-shrink:0}.adslot{width:min(320px,80%);flex-shrink:0}.adslot:empty{display:none}
+.bar i{display:block;height:100%;background:#ffd23f;animation:fill 1.6s linear both}@keyframes fill{from{width:0}}
 body.calm *{animation:none!important;transition:none!important}
 </style><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#161032">
@@ -91,6 +89,8 @@ const CPS=["Your checkpoint believes in you. Barely.","Take a breath. The ceilin
 let save={open:0,deaths:0,times:{},opt:{}};try{Object.assign(save,JSON.parse(localStorage.dtf||"{}"))}catch(e){}
 save.opt={music:true,sfx:true,shake:true,big:false,relax:false,calm:matchMedia("(prefers-reduced-motion:reduce)").matches,vol:1,...save.opt};
 save.opt.desk??=!matchMedia("(pointer:coarse)").matches;
+const AD_ZONE="12608240",AD_GAP=600000,AD_OFF=/^(You died|Paused|Reset progress\?)$/;
+function adMaybe(title){if(AD_OFF.test(title))return;if(!save.adAt){save.adAt=Date.now();store();return}if(Date.now()-save.adAt<AD_GAP)return;save.adAt=Date.now();store();const s=document.createElement("script");s.dataset.zone=AD_ZONE;s.src="https://n6wxm.com/vignette.min.js";document.body.appendChild(s)}
 const bgm=new Audio("assets/bg-music.mp3"),clickSnd=new Audio("assets/click.mp3");bgm.loop=true;let musicStarted=false;
 const sfxLevel=()=>save.opt.vol*(save.opt.sv??1),musicLevel=()=>save.opt.vol*(save.opt.mv??1);
 function applyMusic(){bgm.volume=Math.min(1,.6*musicLevel());if(save.opt.music&&musicLevel()>0&&musicStarted)bgm.play().catch(()=>{});else bgm.pause()}
@@ -139,7 +139,7 @@ const levels=()=>menu("Levels","",LEVELS.map((l,i)=>[i<=save.open?`${i+1}. ${l.n
 const how=()=>page("How to play",(save.opt.desk?"A/D or arrow keys move. Space, W or Up jumps (press twice to double jump). S or Down slides. Q E F G R T H Y use special moves. Esc pauses.":"Left side: Back and Run. Right side: Jump (tap twice to double jump), Slide under lasers and raised crushers, and special moves.")+" Grapple pulls you to a ring over a gap. Time freeze stops moving traps. Hold Jump at a striped pillar to climb to the upper deck, or run underneath and slide below the hanging bars. Do not trust thorns: some are harmless, and which ones changes every attempt. Floor plates fire spears, flying blades or falling blocks, and a shiny coin may be bait. Jump over them. Fallen blocks, resting crushers and hanging bars are solid and safe to touch; blocks and crushers only kill while coming down. Touch a flag to save a checkpoint. There is no time limit: a level ends when you reach the yellow door.");
 const legal=()=>page("Credits and legal","Made with Phaser 3 (MIT licence). Font: Barlow Condensed (OFL). Privacy: progress and settings are stored only on your device. Terms: [publisher name], [contact email] and legal review are still needed before release.");
 function replay(){const back=P;let i=0;$("menu").hidden=true;ghost=setInterval(()=>{if(i<trail.length)P=trail[i++];else{clearInterval(ghost);ghost=null;P=back;if(P.dead){P.dead.t=0;go()}else dead()}},33)}
-function menu(title,text,items){run=false;const m=$("menu");m.hidden=false;m.className={"Escape Death":"home","You died":"died","Level complete":"done"}[title]||"";m.innerHTML=`<h1>${title}</h1><p>${text}</p><div class="pad"></div>`;
+function menu(title,text,items){run=false;const m=$("menu");m.hidden=false;m.className={"Escape Death":"home","You died":"died","Level complete":"done"}[title]||"";const ads=!AD_OFF.test(title);m.innerHTML=(ads?'<div class="adslot" id="ad-top"></div>':'')+`<h1>${title}</h1><p>${text}</p>`+(ads?'<div class="adslot" id="ad-bot"></div>':'')+'<div class="pad"></div>';adMaybe(title);
  items.forEach(([label,fn])=>{const b=document.createElement("button");b.textContent=label;if(/^(Play|Continue|Next level|Retry checkpoint|Resume)$/.test(label))b.className="main";b.onclick=()=>{click();b.blur();fn()};m.lastChild.append(b)})}
 const go=()=>{$("menu").hidden=true;for(const k in tapped)delete tapped[k];run=true};
 const home=()=>{clearTimeout(loadT);menu("Escape Death",`Think fast. Move smart. Deaths so far: ${save.deaths}`,[[save.open?"Continue":"Play",()=>start(save.open)],["Levels",levels],["Special moves",moves],["Setup",settings],["How to play",how],["Credits and legal",legal]])};
@@ -148,7 +148,7 @@ function lock(){if(!save.opt.desk&&matchMedia("(pointer:coarse)").matches)try{do
 let loadT,deathsAt=0;
 function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpN=0;time=0;deathsAt=save.deaths;respawn();
  const begin=()=>{clearTimeout(loadT);say(L.name);go()};
- menu(`Level ${i+1}: ${L.name}`,TIPS[i%TIPS.length],[["Skip",begin]]);$("menu").insertAdjacentHTML("beforeend",'<div class="bar"><i></i></div>');loadT=setTimeout(begin,save.opt.calm?900:1600)}
+ menu(`Level ${i+1}: ${L.name}`,TIPS[i%TIPS.length],[["Skip",begin]]);$("menu").insertAdjacentHTML("beforeend",'<div class="adslot" id="ad-load"></div><div class="bar"><i></i></div>');loadT=setTimeout(begin,save.opt.calm?900:1600)}
 function respawn(){P={x:cp,y:G,vx:0,vy:0,ground:true,jumps:0,slide:0,dash:0,fly:0,glide:0,shield:false,safe:0,face:1,step:0};
  plats=L.p.map(([x,w,c])=>({x,w,c,t:null,dy:0}));B=L.b.map(([a,b,top,bot,f])=>({a,b,top,bot,f,t:null,dy:0}));traps=L.t.map(([type,x,bait])=>({type,x,bait,t:null,real:Math.random()<.6}));clock=0;trail=[];for(const k in cool)cool[k]=0}
 function say(t){msg=t;msgT=2.5}
