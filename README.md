@@ -14,4 +14,7 @@ Deaths: blocks, crushers, blades and the pendulum burst the runner; sharp points
 Serve the folder over HTTPS (or localhost), then use "Install app" or "Add to Home Screen" in your browser. Icons are in `icons/`, the manifest is `manifest.webmanifest`, and `sw.js` caches the game so it works offline after the first visit. Bump `VERSION` in `sw.js` when you change the game so players get the update.
 
 ## Ads
-The vignette ad (zone 12608240) loads on menu and loading screens only, at most once every 10 minutes, and never on the death, pause or reset screens or during play. The first ad waits 10 minutes after the first visit. Change `AD_GAP` or `AD_OFF` near the top of the script to tune it, or remove the `adMaybe` call to turn ads off.
+An Adsterra social banner (`AD_SRC`) runs on the menu pages, the loading screen and the Level complete screen. It never shows during play or on the pause, death or reset screens.
+- Menu pages: one banner per visit, at most once every 3 minutes (`AD_GAP`).
+- Loading screen and Level complete: the banner runs every 30 seconds (`AD_CYCLE`) while the screen is open.
+- The loading screen lasts 8 seconds (`LOAD_MS`; 4 in calm mode, and the player can tap Skip). Level complete buttons are active straight away.
