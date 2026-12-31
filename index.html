@@ -12,7 +12,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 button{font:inherit;color:var(--ink);background:#3a2766cc;border:2px solid var(--hot);border-radius:24px;padding:8px 16px;touch-action:none}
 button:active{background:var(--hot);color:var(--bg)}
 .pad{display:flex;flex-direction:column;flex-shrink:0;gap:6px;width:min(280px,80%);padding:4px}.pad button{padding:5px 16px}
-body:has(#menu:not([hidden])) .side,body:has(#menu:not([hidden])) #pause{display:none}
+body:has(#menu:not([hidden])) .side,body:has(#menu:not([hidden])) #pause,body:has(#menu:not([hidden])) #full{display:none}
 .side{position:fixed;z-index:2;bottom:calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,auto);gap:8px;justify-items:center}
 #rpad{grid-template-columns:repeat(3,auto);align-items:end}#slide{grid-column:2}.big .c{width:clamp(52px,15vh,66px)}.big .c.lg{width:clamp(68px,21vh,90px)}#lpad{left:calc(8px + env(safe-area-inset-left))}#rpad{right:calc(8px + env(safe-area-inset-right))}
 .c{background:linear-gradient(145deg,#39265fdd,#17102ee8);border:2px solid #f7d9a5b8;box-shadow:inset 0 2px 5px #ffffff25,0 5px 0 #090616,0 7px 16px #08051188;position:relative;width:clamp(44px,13vh,56px);aspect-ratio:1;border-radius:50%;padding:0;display:grid;place-items:center}
@@ -28,28 +28,28 @@ body.desk .side,body.desk #turn{display:none}
 h1{text-transform:uppercase;font-weight:800;text-shadow:3px 3px 0 #c2185b}#menu.home h1{transform:rotate(-3deg);font-size:clamp(30px,min(8vw,13vh),72px)}
 #menu>*{animation:in .35s both}@keyframes in{from{opacity:0;translate:0 14px}}
 .pad button{transition:transform .12s;box-shadow:0 3px 0 #0b0718;border-radius:8px}.pad button:hover,.pad button:focus-visible{transform:scale(1.05)}
+.pad button:focus{outline:3px solid #35f2ff;outline-offset:1px}
 .pad button.main{background:#ffd23f;color:#161032;border-color:#fff1e6;font-size:24px}
 #menu.died{background:#3a0a1ee6}#menu.done{background:radial-gradient(#8a5a1ee6,#161032f2 70%)}
-.bar{width:min(320px,70%);height:8px;border:1px solid #fff1e6;border-radius:8px;overflow:hidden;flex-shrink:0}.bar i{display:block;height:100%;background:#ffd23f;animation:fill 1.6s linear both}@keyframes fill{from{width:0}}
+.bar{width:min(320px,70%);height:8px;border:1px solid #fff1e6;border-radius:8px;overflow:hidden;flex-shrink:0}.bar i{display:block;height:100%;background:#ffd23f;animation:fill var(--load-ms,1800ms) linear both}@keyframes fill{from{width:0}}
 body.calm *{animation:none!important;transition:none!important}
-</style><link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#161032">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Escape Death">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
-<link rel="icon" href="favicon.ico">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
-</head><body>
+</style></head><body>
 <div id="wrap"><div id="game"></div><div id="menu"></div></div>
 <div class="side" id="lpad"></div><div class="side" id="rpad"></div>
 <button class="c" id="pause" aria-label="Pause"></button>
 <button class="c" id="full" aria-label="Full screen"></button>
 <div id="turn">Turn your phone sideways to play</div>
-<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+<script src="vendor/phaser.min.js"></script>
+<script>window.Phaser||document.write('<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"><\/script>')</script>
 <script>
+/* ESCAPE DEATH
+ CONTROLS  A/D or Left/Right move · Space/W/Up jump · S/Down slide · Q E F G T H Y special moves
+   Menus: Up/Down or W/S highlight · Enter/Space select · Esc back, pause, resume or leave replay · R retry checkpoint
+ LEVELS    1-6 handcrafted, 7-500 built from CHUNKS by tier (see TIERS). Same level number = same layout.
+ TRAPS     Plates and triggers warn for at least 0.35s real time; cycling traps warn before they fire.
+   Patterns: wave, strobe, high/low gauntlet (PARTS F/G/H), pincer bait.
+   Adaptive: smart (ambush block), sdart (aimed dart), sblade (saw), slaser (two-mode laser).
+ BIOMES    THEMES rotate every 5 levels with a small sky-colour variation. */
 const G=350,$=id=>document.getElementById(id);
 // p: [x,width,collapses]  t: [type,x]
 const LEVELS=[
@@ -72,36 +72,177 @@ H:[1500,[[0,1500]],[["teeth",330,[820,G,-1]],["star",540,G-240],["star",740,G-70
  [[200,280,G-60,G],[380,500,G-120,G-98],[580,700,G-120,G-98,1],[780,900,G-120,G-98,1],[980,1100,G-120,G-98],[1180,1260,G-60,G]]]};
 ["FGABCDH","BHFCDGE","CFGEHAB","DGFAHEC","EFHBGDA","AFGCHEBD"].forEach((order,i)=>{const l=LEVELS[i],last=l.p[l.p.length-1];let x=last[0]+last[1];
  l.s=[];l.q=[];l.b=[];for(const k of order){const[w,p,t,sl=[],q=[],bl=[]]=PARTS[k];bl.forEach(([a,b,c,d,f],j)=>l.b.push([x+a,x+b,c,d,f||(i>2&&d-c<30&&j%2===i%2?1:0)]));sl.forEach(([a,b,c,d])=>l.s.push([x+a,x+b,c,d]));q.forEach(a=>l.q.push(x+a));p.forEach(([a,b,c])=>l.p.push([x+a,b,c]));t.forEach(([n,a,e])=>l.t.push([n,x+a,e]));l.c.push(x+60);x+=w}l.end=x-150});
-// trick traps: every level gets its own spacing, order and spots, only on free solid ground
+// ---------- safe placement ----------
+// Horizontal space each trap can occupy, including where it travels.
+function footprint([type,x,bait]){
+ if(type=="teeth")return[x,x+bait[0]];
+ const f={pend:[-252,252],star:[-15,15],spear:[-20,114],dart:[-20,440],sdart:[-20,440],drop:[-20,210],coin:[-20,210],blade:[-200,22],sblade:[-200,30],
+  zap:[0,90],fire:[0,30],laser:[0,14],slaser:[0,14],wall:[-380,30],hang:[0,40],ceil:[-20,70],smart:[-30,90]}[type]||[0,60];
+ return[x+f[0],x+f[1]]}
+// True when [x, x+minW] is solid non-collapsing ground with nothing within checkPad of it.
+function isSafeSpot(l,x,minW,checkPad){const a=x-checkPad,b=x+minW+checkPad,hit=(u,v)=>v>a&&u<b;
+ return l.p.some(([px,w,c])=>!c&&x>=px&&x+minW<=px+w)
+  &&!l.t.some(t=>hit(...footprint(t)))
+  &&!(l.s||[]).some(([u,v,,,raised])=>!raised&&hit(u,v))
+  &&!(l.b||[]).some(([u,v])=>hit(u,v))
+  &&!(l.q||[]).some(q=>hit(q-24,q+24))
+  &&!(l.c||[]).some(c=>hit(c,c+4))}
+// Move each checkpoint to the nearest safe spot, or drop it if there is none.
+function fixCheckpoints(l){const want=l.c;l.c=[];for(const c of want)for(let d=0;d<=600;d=d>0?-d:10-d){const x=c+d;
+ if(x>(l.c[l.c.length-1]??60)+300&&x<l.end-100&&isSafeSpot(l,x-20,40,30)){l.c.push(x);break}}}
+// trick traps on the six handcrafted levels, only on free solid ground
 // maybe = thorns that are real or fake, re-rolled each attempt. thorn = timed thorns. spear/dart/drop = triggered by a floor pad (some baited with a coin)
-LEVELS.forEach((l,i)=>{const mine=[];
- const free=(x,pad)=>{const back=pad?100:90,len=pad?220:90;return l.p.some(([a,w,c])=>!c&&x>=a+30&&x+len<=a+w)&&l.t.every(([,a])=>a<x-back||a>x+len)&&l.c.every(a=>a<x-80||a>x+len)&&l.q.every(a=>a<x-200||a>x+len+40)&&l.s.every(([a,b])=>b<x-60||a>x+len)&&l.b.every(([a,b])=>b<x-200||a>x+len+60)&&l.t.every(([k,a,e])=>k!="teeth"||a+e[0]<x-60||a>x+len)};
- // floor plates first, because they need the most room
- let n=0,last=-999;for(let x=360+i*83;x<l.end-250;x+=10){if(x-last<650+(n*71+i*53)%250||!free(x,true))continue;
+LEVELS.forEach((l,i)=>{const mine=[];l.tier=1;l.spd=.85;l.s??=[];l.q??=[];l.b??=[];
+ const free=(x,len,pad)=>isSafeSpot(l,x,len,pad);
+ let n=0,last=-999;for(let x=360+i*83;x<l.end-250;x+=10){if(x-last<650+(n*71+i*53)%250||!free(x,220,60))continue;
   const k=["spear","dart","drop"][(n+i)%3];mine.push([k,x,(n+i)%2===0]);l.t.push(mine[mine.length-1]);n++;last=x}
- // then thorns between them
- n=0;last=-999;for(let x=300+i*59;x<l.end-250;x+=10){if(x-last<420+(n*97+i*61)%230||mine.some(([,a])=>Math.abs(a-x)<300)||!free(x,false))continue;
-  l.t.push([(n+i)%3===2?"thorn":"maybe",x]);n++;last=x}});
+ n=0;last=-999;for(let x=300+i*59;x<l.end-250;x+=10){if(x-last<420+(n*97+i*61)%230||mine.some(([,a])=>Math.abs(a-x)<300)||!free(x,90,40))continue;
+  l.t.push([(n+i)%3===2?"thorn":"maybe",x]);n++;last=x}
+ fixCheckpoints(l)});
+// ---------- layers ----------
+// Raised decks joined by stairs. Stairs start 50px up: jump on to climb, or keep walking to pass underneath.
+// Every level gets its own seeded sequence of heights, lengths and breaks. l.s entries: [x1,x2,y1,y2,1]
+const LOW=G-50,MID=G-160,HIGH=G-255;
+const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
+// stretches of solid ground where a raised route cannot trap or block anyone
+function openSpans(l){const no=[[0,500],[l.end-200,1e9]];
+ const ps=[...l.p].sort((a,b)=>a[0]-b[0]);let reach=0;
+ for(const[x,w,c]of ps){if(x>reach+1)no.push([reach-80,x+80]);if(c)no.push([x-80,x+w+80]);reach=Math.max(reach,x+w)}
+ for(const[a,b]of l.s)no.push([a-60,b+60]);for(const[a,b]of l.b)no.push([a-80,b+80]);for(const q of l.q)no.push([q-130,q+130]);
+ for(const[k,x]of l.t)if(/^(crush|laser|slaser)$/.test(k))no.push([x-90,x+150]);
+ no.sort((a,b)=>a[0]-b[0]);const out=[];let x=0;for(const[a,b]of no){if(a-x>=420)out.push([x,a]);x=Math.max(x,b)}return out}
+// one raised route inside [x, limit]; returns its flat decks
+function raise(l,R,x,limit){const decks=[],add=(w,y1,y2)=>{l.s.push([x,x+w,y1,y2,1]);if(y1===y2)decks.push([x,x+w,y1]);x+=w};
+ const len=(a,b)=>a+(R()*(b-a)|0);
+ add(len(100,170),LOW,MID);let y=MID;add(len(120,300),y,y);
+ while(x<limit-420){const r=R();
+  if(r<.3){const to=y===MID?HIGH:MID;add(len(90,160),y,to);y=to;add(len(110,260),y,y)}
+  else if(r<.55){x+=len(70,125);add(len(110,240),y,y)}
+  else if(r<.7){add(len(110,160),y,LOW);x+=len(60,200);if(x>limit-420)return decks;add(len(100,170),LOW,MID);y=MID;add(len(100,220),y,y)}
+  else if(r<.8)break;
+  else add(len(90,200),y,y)}
+ if(y===HIGH){add(len(90,140),HIGH,MID);add(len(80,160),MID,MID)}
+ add(len(100,170),MID,LOW);return decks}
+// wall blades and extra top blocks, spread along the level
+function ambush(l,R,decks){const n=l.tier;
+ const away=(x,d)=>!l.c.some(c=>c>x-d&&c<x+90);
+ const free=(x,d)=>!l.t.some(([,a])=>Math.abs(a-x)<d)&&away(x,440)&&!l.b.some(([a,b])=>x>a-200&&x<b+200)&&!l.q.some(q=>Math.abs(q-x)<250);
+ // Put wall slots at several reachable deck heights, not only at ground level.
+ // Each slot fires across the same height band as its supporting deck, so the
+ // player can evade it by using a different layer or passing underneath.
+ const onDeck=decks.filter(([a,b,y])=>b-a>=190&&away(b-20,440));
+ const deckSlots=Math.min(onDeck.length,Math.max(1,Math.ceil(n/2)));
+ const usedDecks=new Set();
+ for(let j=0;j<deckSlots;j++){
+  if(!onDeck.length)break;
+  let pick=R()*onDeck.length|0,tries=0;
+  while(usedDecks.has(pick)&&tries++<onDeck.length)pick=(pick+1)%onDeck.length;
+  if(usedDecks.has(pick))break;
+  usedDecks.add(pick);const[a,b,y]=onDeck[pick],x=b-20;
+  if(free(x,260))l.t.push(["wall",x,y]);
+ }
+ let walls=0,blocks=0;
+ for(let i=0;i<400&&(walls<Math.ceil(n/2)||blocks<n);i++){const x=600+(R()*(l.end-900)|0);
+  if(!l.p.some(([a,w,c])=>!c&&x-340>=a&&x+90<=a+w)||!free(x,280))continue;
+  if(walls<Math.ceil(n/2)&&!l.s.some(([a,b,,,r])=>!r&&x>a-200&&x<b+200)){l.t.push(["wall",x,G]);walls++}
+  else if(blocks<n){l.t.push(["block",x]);blocks++}}}
+function addLayers(l,n,opening){const R=rng(n*104729+7);let decks=[];
+ if(opening)decks=raise(l,R,opening[0],opening[1]);
+ for(const[a,b]of openSpans(l)){const from=a+(R()*90|0);if(b-from>=420)decks.push(...raise(l,R,from,b))}
+ ambush(l,R,decks)}
+LEVELS.forEach((l,i)=>addLayers(l,i));
+// Hidden false-floor plates: split selected safe ground platforms into real weak sections.
+// They look almost like ordinary floor until the player steps or lands on them.
+function addFalseFloors(l,n){const R=rng(0x51f15e+n*7919),out=[];let count=0;
+ for(const [x,w,c] of l.p){
+  if(c||w<520||R()>.58){out.push([x,w,c]);continue}
+  const spotW=64+(R()*48|0),spotX=x+170+(R()*Math.max(1,w-spotW-340)|0);
+  // Keep false floors away from existing traps, checkpoints and route transitions.
+  if(l.t.some(t=>Math.abs(t[1]-spotX)<125)||l.c.some(q=>Math.abs(q-spotX)<130)){out.push([x,w,c]);continue}
+  const left=spotX-x,right=x+w-(spotX+spotW);
+  if(left<100||right<100){out.push([x,w,c]);continue}
+  out.push([x,left,0],[spotX,spotW,3],[spotX+spotW,right,0]);count++;
+ }
+ l.p=out;
+ l.falseFloorCount=count;
+}
+LEVELS.forEach((l,i)=>addFalseFloors(l,i));
+// ---------- generated campaign ----------
+// A chunk: width, platforms [x,w,kind] (kind 1 = collapsing, 2 = cracked fake floor), traps [type,x,bait], ramps, pillars, blocks.
+// The first 200px of every chunk is clear so its checkpoint is safe.
+const flat=(w,t,sl,q)=>[w,[[0,w]],t,sl,q];
+const CHUNKS={
+ bluff:()=>flat(900,[["maybe",330],["maybe",640]]),
+ timed:()=>flat(900,[["thorn",360],["maybe",660]]),
+ gap:T=>{const g=T<3?110:135;return[1000,[[0,450],[450+g,550-g]],[["maybe",760]]]},
+ spear:(T,v)=>flat(900,[["spear",330,v,T>2]]),
+ dart:(T,v)=>flat(1000,[["dart",330,true,T>2&&v]]),
+ drop:(T,v)=>flat(900,[["drop",330,true,T>2&&v]]),
+ bridge:()=>[1000,[[0,420],[420,110,1],[530,110,1],[640,360]],[["maybe",820]]],
+ fake:()=>[900,[[0,420],[420,80,2],[500,400]],[["maybe",700]]],
+ wave:T=>flat(1100,[300,450,600,750].slice(0,T>3?4:3).map(x=>["wave",x])),
+ strobe:()=>flat(1100,[["fire",330,0],["fire",520,1],["zap",720]]),
+ smart:()=>flat(900,[["smart",420]]),
+ ceil:()=>flat(900,[["ceil",450]]),
+ sdart:()=>flat(1100,[["sdart",360]]),
+ sblade:T=>flat(1300,[["sblade",900,T>3]]),
+ slaser:()=>flat(900,[["slaser",450]]),
+ chain:(T,v)=>flat(1650,[["spear",300,v,true],["drop",680,true,!v],["dart",1150,true,v]]),
+ coin:()=>flat(900,[["coin",400]]),
+ pincer:()=>flat(1000,[["popup",230,360],["drop",360,true]]),
+ // climbing pillar up to a deck over a spike field
+ shaft:()=>flat(1300,[...[0,1,2,3,4,5,6].map(i=>["spike",430+i*60]),["spike2",660]],[[300,950,G-140,G-140]],[280]),
+ combo:()=>flat(1500,[["smart",330],["slaser",640],["ceil",900],["sdart",1040]])};
+for(const k in PARTS)CHUNKS[k]=()=>PARTS[k];
+// from = first level, chunks = [min,max], spd = trap speed, must = one of these is always present
+const TIERS=[
+ {from:1,chunks:[3,4],spd:.85,must:["spear"],pool:["bluff","timed","gap","spear"]},
+ {from:51,chunks:[5,5],spd:1,must:["bridge","fake"],pool:["bluff","timed","gap","spear","dart","drop","bridge","fake","wave","A","C","D"]},
+ {from:151,chunks:[6,7],spd:1.15,must:["F","G","H"],pool:["timed","dart","drop","fake","bridge","wave","strobe","smart","ceil","sdart","B","E","F","G","H"]},
+ {from:301,chunks:[7,8],spd:1.25,must:["chain","shaft","coin"],pool:["chain","coin","shaft","fake","strobe","smart","ceil","sdart","sblade","slaser","pincer","F","G","H"]},
+ {from:426,chunks:[8,9],spd:1.35,must:["combo"],pool:["combo","chain","coin","shaft","pincer","wave","strobe","smart","ceil","sdart","sblade","slaser","F","G","H"]}];
+const LEVEL_NAMES=["Shattered rooftops","The blade district","Ember crossing","Gravity maze","The hanging halls","False ground","Neon foundry","The broken skyline","Crimson descent","Last light"];
+function makeCampaignLevel(n){
+ const tier=TIERS.filter(t=>n+1>=t.from).length,T=TIERS[tier-1],R=rng(n*7919+17),pick=a=>a[R()*a.length|0];
+ const count=T.chunks[0]+(R()*(T.chunks[1]-T.chunks[0]+1)|0),order=[];
+ while(order.length<count){const k=pick(T.pool);if(!order.slice(-2).includes(k))order.push(k)}
+ if(!order.some(k=>T.must.includes(k)))order[1+(R()*(count-1)|0)]=pick(T.must);
+ const l={name:`${LEVEL_NAMES[(n-6)%LEVEL_NAMES.length]} · ${String(n+1).padStart(3,"0")}`,tier,spd:T.spd,order,p:[[0,1500]],t:[],c:[],s:[],q:[],b:[]};
+ let x=1500;
+ for(const k of order){const[w,ps,ts,sl=[],qs=[],bs=[]]=CHUNKS[k](tier,R()<.5);
+  ps.forEach(([a,b,c])=>l.p.push([x+a,b,c]));
+  ts.forEach(([type,a,bait,camo])=>l.t.push([type,x+a,type=="popup"?x+bait:bait,camo]));
+  sl.forEach(([a,b,c,d])=>l.s.push([x+a,x+b,c,d]));
+  qs.forEach(a=>l.q.push(x+a));
+  bs.forEach(([a,b,c,d,f])=>l.b.push([x+a,x+b,c,d,f]));
+  l.c.push(x+60);x+=w}
+ l.p.push([x,500]);l.end=x+150;
+ fixCheckpoints(l);addLayers(l,n,[320,1400]);return l}
+for(let n=6;n<500;n++)LEVELS.push(makeCampaignLevel(n));
 const MOVES=[["tp","Teleport","Q",3],["sup","Super jump","E",3],["fly","Flight","F",8],["dash","Dash","G",2],["freeze","Time freeze","T",10],["hook","Grapple","H",1],["glow","Glow","Y",12]];
 const DEATHS=["The floor had other plans.","That block wasn’t decoration.","Gravity wins again.","Your timing was almost legal.","That platform was on a break."];
 const CPS=["Your checkpoint believes in you. Barely.","Take a breath. The ceiling is suspicious.","You survived the easy part."];
 let save={open:0,deaths:0,times:{},opt:{}};try{Object.assign(save,JSON.parse(localStorage.dtf||"{}"))}catch(e){}
 save.opt={music:true,sfx:true,shake:true,big:false,relax:false,calm:matchMedia("(prefers-reduced-motion:reduce)").matches,vol:1,...save.opt};
-save.opt.desk??=!matchMedia("(pointer:coarse)").matches;
-const AD_SRC="https://bauval.org/14/dfac6a9a8a21585c424faa78c2320ad9",AD_CYCLE=30000,AD_GAP=180000,LOAD_MS=8000;
-let adCycle=0;
-function adKind(title){if(/^Level \d+:/.test(title))return"loading";if(title==="Level complete")return"done";if(/^(Escape Death|Levels|Setup|Special moves|How to play|Credits and legal)$/.test(title))return"menu";return""}
-function adShow(){const s=document.createElement("script");s.dataset.cfasync="false";s.src=AD_SRC;document.body.appendChild(s)}
-function adMaybe(title){clearInterval(adCycle);const k=adKind(title);if(!k)return;
-  if(k==="menu"){if(Date.now()-(save.adAt||0)<AD_GAP)return;save.adAt=Date.now();store();adShow();return}
-  adShow();adCycle=setInterval(()=>{if($("menu").hidden)return clearInterval(adCycle);adShow()},AD_CYCLE)}
+// ctrl: "auto" follows whatever input was used last; "keys" / "touch" are explicit choices from Setup
+save.opt.ctrl??="auto";
+let kbUsed=!matchMedia("(pointer:coarse)").matches;
+const isDesk=()=>save.opt.ctrl=="keys"||(save.opt.ctrl=="auto"&&kbUsed);
+const LOAD_MS=1800;
 const bgm=new Audio("assets/bg-music.mp3"),clickSnd=new Audio("assets/click.mp3");bgm.loop=true;let musicStarted=false;
 const sfxLevel=()=>save.opt.vol*(save.opt.sv??1),musicLevel=()=>save.opt.vol*(save.opt.mv??1);
-function applyMusic(){bgm.volume=Math.min(1,.6*musicLevel());if(save.opt.music&&musicLevel()>0&&musicStarted)bgm.play().catch(()=>{});else bgm.pause()}
+function applyMusic(){bgm.volume=Math.min(1,.6*musicLevel());if(!document.hidden&&save.opt.music&&musicLevel()>0&&musicStarted)bgm.play().catch(()=>{});else bgm.pause()}
+// Stop background music whenever the page is no longer visible (app switch, home screen, or tab change).
+document.addEventListener("visibilitychange",()=>{applyMusic();if(document.hidden){stopDeathSound();ac?.suspend()}});
+addEventListener("pagehide",()=>{bgm.pause();stopDeathSound()});
 function click(){if(!save.opt.sfx||sfxLevel()<=0)return;try{const c=clickSnd.cloneNode();c.volume=Math.min(1,.8*sfxLevel());c.play().catch(()=>{})}catch(e){}}
-const unlockAudio=()=>{musicStarted=true;applyMusic()};addEventListener("pointerdown",unlockAudio,{once:true});addEventListener("keydown",unlockAudio,{once:true});
+// Phones only allow sound after a finished tap or key press, so start and unlock audio on those.
+let unlocked=false;
+function unlockAudio(){musicStarted=true;if(bgm.paused)applyMusic();if(unlocked)return;unlocked=true;
+ for(const a of[popSnd,laughSnd]){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false;unlocked=false})}}
+for(const e of["pointerup","touchend","keydown"])addEventListener(e,unlockAudio);
 const store=()=>{try{localStorage.dtf=JSON.stringify(save)}catch(e){}try{applyMusic()}catch(e){}};
-const held={},tapped={},cool={};let S,L,P,traps,plats,B,run=false,level=0,cp,cpN,clock,msg,msgT;
+const held={},tapped={},cool={};let S,L,P,traps,plats,B,run=false,level=0,cp,cpY,cpN,clock,msg,msgT;
 const press=k=>{held[k]=true;tapped[k]=true};
 const KEYS={KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",Space:"jump",KeyW:"jump",ArrowUp:"jump",KeyS:"slide",ArrowDown:"slide"};
 const man=(x,y)=>`<circle cx="${x}" cy="${y}" r="2"/>`;
@@ -124,163 +265,304 @@ MOVES.forEach((m,i)=>{KEYS["Key"+m[2]]=m[0];btn(m[0],m[1],"rpad")});
 btn("left","Move back","lpad",1);btn("right","Run forward","lpad",1);btn("slide","Slide","rpad",1);btn("jump","Jump","rpad",1);
 $("pause").innerHTML=svg('<path d="M8 5v14M16 5v14"/>');$("pause").onclick=()=>{click();run&&pause()};
 $("full").innerHTML=svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>');
-$("full").onclick=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement)return d.exitFullscreen();if(!el.requestFullscreen)return say("This browser has no full screen. Add the game to your home screen.");el.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{if(!d.fullscreenElement)say("Full screen is blocked here")})};
+$("full").onclick=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement)return d.exitFullscreen().catch(()=>{});if(!el.requestFullscreen)return say("This browser has no full screen. Add the game to your home screen.");el.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{if(!d.fullscreenElement)say("Full screen is blocked here")})};
 let W=800;
 const tall=matchMedia("(orientation:portrait) and (pointer:coarse)");
 addEventListener("contextmenu",e=>e.preventDefault());
-addEventListener("keydown",e=>{if(e.code=="Escape"&&run)return pause();const k=KEYS[e.code];if(k){e.preventDefault();if(!e.repeat)press(k)}});
-addEventListener("keyup",e=>held[KEYS[e.code]]=false);
+// keys: gameplay keys are only swallowed while playing, so menus scroll and focus normally
+let menuOpts={},menuAt=0,skipLoad=null;
+function setKb(v){if(kbUsed!==v){kbUsed=v;size()}}
+function menuKey(e){const m=$("menu");
+ if(ghost){if(e.code=="Escape"){e.preventDefault();stopReplay()}return}
+ if(m.hidden)return;
+ if(skipLoad){if(e.code=="Enter"||e.code=="Space"){e.preventDefault();if(!e.repeat)skipLoad()}else if(e.code=="Escape")home();return}
+ const list=[...m.querySelectorAll("button")],at=list.indexOf(document.activeElement);
+ const d={ArrowUp:-1,KeyW:-1,ArrowDown:1,KeyS:1}[e.code];
+ if(d){e.preventDefault();const n=at<0?(d>0?0:list.length-1):(at+d+list.length)%list.length;list[n]?.focus({focusVisible:true});list[n]?.scrollIntoView({block:"nearest"});return}
+ if(e.code=="Enter"||e.code=="Space"){e.preventDefault();if(!e.repeat&&performance.now()-menuAt>250)(list[at]||m.querySelector(".main")||list[0])?.click();return}
+ if(e.repeat)return;
+ if(e.code=="Escape"&&menuOpts.esc){e.preventDefault();menuOpts.esc()}
+ else if(e.code=="KeyR"&&menuOpts.retry){e.preventDefault();retry()}}
+addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=KEYS[e.code];setKb(true);
+ if(run){if(e.code=="Escape"){e.preventDefault();if(!e.repeat)pause()}else if(e.code=="KeyR"&&P.dead){if(!e.repeat)retry()}else if(k){e.preventDefault();if(!e.repeat)press(k)}return}
+ if(k&&!e.repeat)held[k]=true;menuKey(e)});
+addEventListener("keyup",e=>{const k=KEYS[e.code];if(k)held[k]=false;if(e.code=="Space"&&!$("menu").hidden)e.preventDefault()});
+addEventListener("pointerdown",e=>{if(e.pointerType=="touch")setKb(false)});
 addEventListener("blur",()=>{for(const k in held)held[k]=false});
 document.querySelectorAll("[data-k]").forEach(b=>{b.onpointerdown=e=>{e.preventDefault();press(b.dataset.k)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>held[b.dataset.k]=false});
 
 let ac,beat=0,note=0,time=0,trail=[],ghost=null;
 function tone(f,d=.1,type="square",v=.06,to=f,on="sfx"){if(!save.opt[on]||!save.opt.vol)return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(Math.max(.001,v*sfxLevel()),t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}catch(e){}}
-const size=()=>{document.body.classList.toggle("big",save.opt.big);document.body.classList.toggle("desk",save.opt.desk);document.body.classList.toggle("calm",save.opt.calm)};
-const page=(t,x)=>menu(t,x,[["Back",home]]);
+const size=()=>{document.body.classList.toggle("big",save.opt.big);document.body.classList.toggle("desk",isDesk());document.body.classList.toggle("calm",save.opt.calm)};
+const page=(t,x)=>menu(t,x,[["Back",home]],{esc:home});
 function settings(){const o=save.opt,flip=k=>()=>{o[k]=!o[k];store();size();settings()},on=k=>o[k]?"on":"off";
- menu("Setup","Tap a row to change it.",[[`Difficulty: ${o.relax?"Relaxed (slower traps)":"Normal"}`,flip("relax")],[`Controls: ${o.desk?"Keyboard":"Touch"}`,flip("desk")],[`Button size: ${o.big?"large":"normal"}`,flip("big")],[`Volume: ${Math.round(o.vol*100)}%`,()=>{o.vol=o.vol>=1?0:o.vol+.25;store();settings();tone(440,.1)}],[`Music: ${on("music")}`,flip("music")],[`Music volume: ${Math.round((o.mv??1)*100)}%`,()=>{o.mv=(o.mv??1)>=1?0:(o.mv??1)+.25;store();settings()}],[`Sound effects: ${on("sfx")}`,flip("sfx")],[`Effects volume: ${Math.round((o.sv??1)*100)}%`,()=>{o.sv=(o.sv??1)>=1?0:(o.sv??1)+.25;store();settings();click()}],[`Camera shake: ${on("shake")}`,flip("shake")],[`Reduced motion: ${on("calm")}`,flip("calm")],["Reset progress",()=>menu("Reset progress?","Levels, best times and deaths will be erased.",[["Erase",()=>{save.open=save.deaths=0;save.times={};store();home()}],["Cancel",settings]])],["Back",home]])}
-const moves=()=>page("Special moves",MOVES.map(m=>`<b>${m[1]}</b> (${m[2]}), recharges in ${m[3]}s`).join("<br>")+"<br>All are available in every level.");
+ menu("Setup","Tap a row to change it.",[[`Difficulty: ${o.relax?"Relaxed (slower traps)":"Normal"}`,flip("relax")],[`Controls: ${{auto:"Auto",keys:"Keyboard",touch:"Touch"}[o.ctrl]}`,()=>{o.ctrl={auto:"keys",keys:"touch",touch:"auto"}[o.ctrl];o.desk=isDesk();store();size();settings()}],[`Button size: ${o.big?"large":"normal"}`,flip("big")],[`Volume: ${Math.round(o.vol*100)}%`,()=>{o.vol=o.vol>=1?0:o.vol+.25;store();settings();tone(440,.1)}],[`Music: ${on("music")}`,flip("music")],[`Music volume: ${Math.round((o.mv??1)*100)}%`,()=>{o.mv=(o.mv??1)>=1?0:(o.mv??1)+.25;store();settings()}],[`Sound effects: ${on("sfx")}`,flip("sfx")],[`Effects volume: ${Math.round((o.sv??1)*100)}%`,()=>{o.sv=(o.sv??1)>=1?0:(o.sv??1)+.25;store();settings();click()}],[`Camera shake: ${on("shake")}`,flip("shake")],[`Reduced motion: ${on("calm")}`,flip("calm")],["Reset progress",()=>menu("Reset progress?","Levels, best times and deaths will be erased.",[["Erase",()=>{save.open=save.deaths=0;save.times={};store();home()}],["Cancel",settings]],{esc:settings})],["Back",home]],{esc:home})}
+const moves=()=>page("Special moves",MOVES.map(m=>`<b>${m[1]}</b> (${m[2]}), recharges in ${m[3]}s`).join("<br>")+"<br>Glow surrounds you with a light shield that protects against traps for 6s (it does not save you from a fall). All are available in every level.");
 const TIPS=["The floor is innocent until proven otherwise.","If the ceiling looks busy, slide.","A shiny coin is rarely free.","Some thorns are bluffing. Some are not.","Look up before you step forward.","Teleport is a perfectly honest way to cheat."];
-const levels=()=>menu("Levels","",LEVELS.map((l,i)=>[i<=save.open?`${i+1}. ${l.name}${save.times[i]?` (${save.times[i]}s)`:""}`:`${i+1}. Locked`,()=>i<=save.open&&start(i)]).concat([["Back",home]]));
-const how=()=>page("How to play",(save.opt.desk?"A/D or arrow keys move. Space, W or Up jumps (press twice to double jump). S or Down slides. Q E F G R T H Y use special moves. Esc pauses.":"Left side: Back and Run. Right side: Jump (tap twice to double jump), Slide under lasers and raised crushers, and special moves.")+" Grapple pulls you to a ring over a gap. Time freeze stops moving traps. Hold Jump at a striped pillar to climb to the upper deck, or run underneath and slide below the hanging bars. Do not trust thorns: some are harmless, and which ones changes every attempt. Floor plates fire spears, flying blades or falling blocks, and a shiny coin may be bait. Jump over them. Fallen blocks, resting crushers and hanging bars are solid and safe to touch; blocks and crushers only kill while coming down. Touch a flag to save a checkpoint. There is no time limit: a level ends when you reach the yellow door.");
+let levelPage=0;
+function levels(page=levelPage){levelPage=Math.max(0,Math.min(19,page));const first=levelPage*25;const items=LEVELS.slice(first,first+25).map((l,j)=>{const i=first+j;return [i<=save.open?`${i+1}. ${l.name}${save.times[i]?` (${save.times[i]}s)`:""}`:`${i+1}. Locked`,()=>i<=save.open&&start(i)]});
+ items.push(["◀ Previous 25",()=>levels(levelPage-1)]);items.push([`Page ${levelPage+1} / 20 · Levels ${first+1}–${Math.min(first+25,500)}`,()=>{}]);items.push(["Next 25 ▶",()=>levels(levelPage+1)]);items.push(["Back",home]);menu("Levels",`500 stages · Unlocked through level ${Math.min(save.open+1,500)}`,items,{esc:home})}
+const how=()=>page("How to play",(isDesk()?"A/D or arrow keys move. Space, W or Up jumps (press twice to double jump). S or Down slides. Q, E, F, G, T, H and Y use special moves. Esc pauses and resumes. R retries from the checkpoint. In menus use Up/Down and Enter.":"Left side: Back and Run. Right side: Jump (tap twice to double jump), Slide under lasers and raised crushers, and special moves.")+" Grapple pulls you to a ring over a gap. Time freeze stops moving traps. Hold Jump at a striped pillar to climb to the upper deck, or run underneath and slide below the hanging bars. Do not trust thorns: some are harmless, and which ones changes every attempt. Floor plates fire spears, flying blades or falling blocks, and a shiny coin may be bait. Jump over them. Fallen blocks, resting crushers and hanging bars are solid and safe to touch; blocks and crushers only kill while coming down. Touch a flag to save a checkpoint. Glow is a protective light shield against traps. Cracked floor crumbles fast, a thin red line means a dart or laser is about to fire, and a shaking outline means something is about to drop. Jump onto stairs to reach the upper decks, or walk underneath them. Wall slots glow before firing a blade. A shaking block may drop or may be bluffing. There is no time limit: a level ends when you reach the yellow door.");
 const legal=()=>page("Credits and legal","Made with Phaser 3 (MIT licence). Font: Barlow Condensed (OFL). Privacy: progress and settings are stored only on your device. Terms: [publisher name], [contact email] and legal review are still needed before release.");
-function replay(){const back=P;let i=0;$("menu").hidden=true;ghost=setInterval(()=>{if(i<trail.length)P=trail[i++];else{clearInterval(ghost);ghost=null;P=back;if(P.dead){P.dead.t=0;go()}else dead()}},33)}
-function menu(title,text,items){run=false;const m=$("menu");m.hidden=false;m.className={"Escape Death":"home","You died":"died","Level complete":"done"}[title]||"";m.innerHTML=`<h1>${title}</h1><p>${text}</p><div class="pad"></div>`;adMaybe(title);
- items.forEach(([label,fn])=>{const b=document.createElement("button");b.textContent=label;if(/^(Play|Continue|Next level|Retry checkpoint|Resume)$/.test(label))b.className="main";b.onclick=()=>{click();b.blur();fn()};m.lastChild.append(b)})}
+function stopReplay(){clearInterval(ghost);ghost=null;P=replayBack;dead()}
+let replayBack;
+function replay(){replayBack=P;let i=0;$("menu").hidden=true;ghost=setInterval(()=>{if(i<trail.length)P=trail[i++];else{clearInterval(ghost);ghost=null;P=replayBack;if(P.dead){P.dead.t=0;go()}else dead()}},33)}
+function menu(title,text,items,opts={}){run=false;skipLoad=null;menuOpts=opts;menuAt=performance.now();const m=$("menu");m.hidden=false;m.scrollTop=0;m.className={"Escape Death":"home","You died":"died","Level complete":"done"}[title]||"";m.innerHTML=`<h1>${title}</h1><p>${text}</p><div class="pad"></div>`;
+ items.forEach(([label,fn])=>{const b=document.createElement("button");b.textContent=label;if(/^(Play|Continue|Next level|Retry checkpoint|Resume)$/.test(label))b.className="main";b.onclick=()=>{click();b.blur();fn()};m.lastChild.append(b)});
+ if(kbUsed)(m.querySelector(".main")||m.querySelector("button"))?.focus({preventScroll:true})}
+const retry=()=>{respawn();go()};
 const go=()=>{$("menu").hidden=true;for(const k in tapped)delete tapped[k];run=true};
-const home=()=>{clearTimeout(loadT);menu("Escape Death",`Think fast. Move smart. Deaths so far: ${save.deaths}`,[[save.open?"Continue":"Play",()=>start(save.open)],["Levels",levels],["Special moves",moves],["Setup",settings],["How to play",how],["Credits and legal",legal]])};
-const pause=()=>menu("Paused","Esc pauses. A/D move, Space jumps twice, S slides.",[["Resume",go],["Restart level",()=>start(level)],["Main menu",home]]);
-function lock(){if(!save.opt.desk&&matchMedia("(pointer:coarse)").matches)try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{})}catch(e){}}
+const home=()=>{$("menu").onclick=null;clearTimeout(loadT);clearInterval(ghost);ghost=null;menu("Escape Death",`Think fast. Move smart. Deaths so far: ${save.deaths}`,[[save.open?"Continue":"Play",()=>start(save.open)],["Levels",levels],["Special moves",moves],["Setup",settings],["How to play",how],["Credits and legal",legal]])};
+const pause=()=>menu("Paused","Esc resumes. R retries from the checkpoint. A/D move, Space jumps twice, S slides.",[["Resume",go],["Retry checkpoint",retry],["Restart level",()=>start(level)],["Main menu",home]],{esc:go,retry:1});
+function lock(){if(!isDesk()&&matchMedia("(pointer:coarse)").matches)try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{})}catch(e){}}
 let loadT,deathsAt=0;
-function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpN=0;time=0;deathsAt=save.deaths;respawn();
- const begin=()=>{clearTimeout(loadT);say(L.name);go()};
- menu(`Level ${i+1}: ${L.name}`,TIPS[i%TIPS.length],[["Skip",begin]]);$("menu").insertAdjacentHTML("beforeend",'<div class="bar"><i></i></div>');loadT=setTimeout(begin,save.opt.calm?LOAD_MS/2:LOAD_MS)}
-function respawn(){P={x:cp,y:G,vx:0,vy:0,ground:true,jumps:0,slide:0,dash:0,fly:0,glide:0,safe:0,face:1,step:0};
- plats=L.p.map(([x,w,c])=>({x,w,c,t:null,dy:0}));B=L.b.map(([a,b,top,bot,f])=>({a,b,top,bot,f,t:null,dy:0}));traps=L.t.map(([type,x,bait])=>({type,x,bait,t:null,real:Math.random()<.6}));clock=0;trail=[];for(const k in cool)cool[k]=0}
+function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpY=G;cpN=0;time=0;deathsAt=save.deaths;respawn();
+ const begin=()=>{clearTimeout(loadT);skipLoad=null;$("menu").onclick=null;say(L.name);go()};
+ const ms=save.opt.calm?LOAD_MS/2:LOAD_MS;document.documentElement.style.setProperty("--load-ms",ms+"ms");
+ menu(`Level ${i+1}: ${L.name}`,TIPS[i%TIPS.length],[["Skip",begin]],{esc:home});$("menu").insertAdjacentHTML("beforeend",'<div class="bar"><i></i></div>');
+ skipLoad=begin;setTimeout(()=>{if(skipLoad===begin)$("menu").onclick=begin},250);loadT=setTimeout(begin,ms)}
+function respawn(){P={x:cp,y:cpY??G,vx:0,vy:0,ground:true,jumps:0,slide:0,dash:0,fly:0,glide:0,safe:.6,face:1,step:0};
+ plats=L.p.map(([x,w,c])=>({x,w,c,t:null,dy:0}));B=L.b.map(([a,b,top,bot,f])=>({a,b,top,bot,f,t:null,dy:0}));
+ traps=L.t.map(([type,x,bait,camo])=>({type,x,bait,camo,t:null,real:Math.random()<.6,h:0,off:0,dir:1,wait:0,d:.35+Math.random()*.3}));clock=0;trail=[];for(const k in cool)cool[k]=0}
 function say(t){msg=t;msgT=2.5}
-const dead=()=>menu("You died",DEATHS[save.deaths%DEATHS.length],[["Retry checkpoint",()=>{respawn();go()}],["Watch replay",replay],["Restart level",()=>start(level)],["Main menu",home]]);
-function die(){save.deaths++;store();laugh("fall");if(save.opt.shake)S.cameras.main.shake(200,.012);dead()}
+const dead=()=>menu("You died",DEATHS[save.deaths%DEATHS.length],[["Retry checkpoint",retry],["Watch replay",replay],["Restart level",()=>start(level)],["Main menu",home]],{retry:1});
+function die(){save.deaths++;store();laugh();if(save.opt.shake)S.cameras.main.shake(200,.012);dead()}
 // hazard rectangle [x,y,w,h] or circle {x,y,r}
-function hazard(t){const x=t.x;
- if(t.type=="pend"){const a=Math.sin(clock*2);return{x:x+230*Math.sin(a),y:G-260+230*Math.cos(a),r:22}}
- if(t.type=="zap")return clock%2.2<1?[x,G-10,90,10]:null;
- if(t.type=="crush"){const p=clock%2.4,k=p<1.4?0:p<1.6?(p-1.4)*5:p<2?1:(2.4-p)*2.5;return[x,G-330,60,200+130*k]}
- if(t.type=="star")return{x,y:t.bait,r:15};
- if(t.type=="teeth"){const[w,y,d]=t.bait;return[x,d<0?y-12:y,w,12]}
- if(t.type=="spike")return[x,G-20,60,20];
- if(t.type=="thorn")return(clock+x%3)%2.4<1.1?[x,G-14,60,14]:null;
- if(t.type=="maybe")return t.real?[x,G-14,60,14]:null;
- if(t.type=="spear"){const d=t.t===null?-1:t.t-.35;return d<0||d>.8?null:[x+100,G-70,14,70]}
- if(t.type=="dart"){const d=t.t===null?-1:t.t-.25;return d<0||d>2?null:{x:x+420-420*d,y:G-55,r:18}}
- if(t.type=="drop"){if(t.t===null)return null;const d=Math.max(0,t.t-.35);return[x+150,Math.min(G-60,G-260+1100*d*d),60,60]}
- if(t.type=="spike2")return[x,G-160,60,20];
- if(t.type=="hang")return[x,G-120,40,75];
- if(t.type=="laser")return[x,G-330,14,285];
- if(t.type=="fire")return clock%2<.9?[x,G-120,30,120]:null;
- if(t.type=="block"){const d=t.t===null?0:Math.max(0,t.t-.35);return[x,Math.min(G-60,G-260+1100*d*d),60,60]}
- return t.t===null||t.t>4?null:{x:x-230*t.t,y:G-24,r:22}}
+const FALLERS=new Set(["block","drop","smart","coin"]),PLATES=new Set(["spear","dart","drop"]),SOLIDS=new Set(["block","drop","smart","coin","crush","hang"]);
+const fallY=t=>{const d=t.real?Math.max(0,t.t-t.d)*L.spd:0;return Math.min(G-60,G-260+1100*d*d)};
+const waveAt=x=>{const a=clock*2-x*.015;return{s:Math.sin(a),rising:Math.cos(a)>0}};
+function hazard(t){const x=t.x,on=t.t!==null;
+ switch(t.type){
+  case"pend":{const a=Math.sin(clock*2);return{x:x+230*Math.sin(a),y:G-260+230*Math.cos(a),r:22}}
+  case"zap":return clock%2.2<1?[x,G-10,90,10]:null;
+  case"crush":{const p=clock%2.4,k=p<1.4?0:p<1.6?(p-1.4)*5:p<2?1:(2.4-p)*2.5;return[x,G-330,60,200+130*k]}
+  case"star":return{x,y:t.bait,r:15};
+  case"teeth":{const[w,y,d]=t.bait;return[x,d<0?y-12:y,w,12]}
+  case"spike":return[x,G-20,60,20];
+  case"spike2":return[x,G-160,60,20];
+  case"thorn":return(clock+x%3)%2.4<1.1?[x,G-14,60,14]:null;
+  case"maybe":return t.real?[x,G-14,60,14]:null;
+  case"wave":return waveAt(x).s>.35?[x,G-14,60,14]:null;
+  case"spear":{const d=on?t.t-.35:-1;return d<0||d>.8?null:[x+100,G-70,14,70]}
+  case"dart":case"sdart":{const d=on?(t.t-.35)*L.spd:-1;return d<0||d>2?null:{x:x+420-420*d,y:t.lane??G-55,r:18}}
+  case"drop":case"coin":return on&&(t.real||t.t<t.d)?[x+150,fallY(t),60,60]:null;
+  case"wall":{const d=on&&t.real?(t.t-.45)*L.spd:-1;return d<0||d>1.5?null:{x:x-420*d,y:t.lane,r:14}}
+  case"block":case"smart":return[x,on?fallY(t):G-260,60,60];
+  case"hang":return[x,G-120,40,75];
+  case"ceil":{const d=on?t.t-.45:-1;return d<0||d>.7?null:[x,G-150,50,105]}
+  case"popup":{const d=on?t.t-.6:-1;return d<0||d>1.2?null:[x,G-18,60,18]}
+  case"laser":return[x,G-330,14,285];
+  case"slaser":{const p=clock%3.6;return p>=1&&p<1.7?[x,G-330,14,330]:p>=2.6?[x,G-330,14,285]:null}
+  case"fire":return(clock+(t.bait||0))%2<.9?[x,G-120,30,120]:null;
+  case"sblade":return on&&!t.done?{x:x-t.off,y:G-24,r:22}:null;
+  default:return!on||t.t>4?null:{x:x-230*L.spd*t.t,y:G-24,r:22}}}
+// triggers and adaptive behaviour; runs once per trap per step
+function think(t,dt,tdt){const x=t.x,fire=()=>{t.t=0;tone(900,.08,"square",.06)};
+ if(t.t===null){
+  if(PLATES.has(t.type)){if(P.ground&&P.y===G&&Math.abs(P.x-x)<20){fire();for(const o of traps)if(o.type=="popup"&&o.bait===x)o.t=0}}
+  else if(t.type=="block"){if(x-P.x<170&&x>P.x-20)fire()}
+  else if(t.type=="blade"){if(x-P.x<450)t.t=0}
+  else if(t.type=="sblade"){if(x-P.x<450)fire()}
+  else if(t.type=="wall"){if(x-P.x>200&&x-P.x<330&&P.y<=t.bait+2&&P.y>t.bait-110){t.lane=t.bait-(Math.random()<.5?55:24);fire()}}
+  else if(t.type=="ceil"){if(P.x>x-130&&P.x<x+50)fire()}
+  else if(t.type=="coin"){if(Math.abs(P.x-x)<22&&P.y>G-100&&P.y-(P.slide?32:70)<G-80)fire()}
+  else if(t.type=="sdart"){if(Math.abs(P.x-x)<20){t.lane=P.y<G-20?G-115:G-55;fire()}}
+  // ambush block: only punishes standing still under or beside it
+  else if(t.type=="smart"){t.h=!P.freeze&&Math.abs(P.vx)<30&&P.x>x-30&&P.x<x+90?t.h+dt:0;if(t.h>.65)fire()}
+  return}
+ if(P.freeze)return;t.t+=tdt;
+ if(t.type=="sblade"&&!t.done&&t.t>.35){
+  if(t.wait>0){t.wait-=tdt;return}
+  const boost=P.dash&&Math.abs(P.x-(x-t.off))<200?1.3:1;t.off+=t.dir*230*L.spd*boost*tdt;
+  if(t.dir>0&&t.off>=420){if(t.bait){t.dir=-1;t.wait=.45;tone(500,.2,"sawtooth",.05,900)}else t.done=true}
+  else if(t.dir<0&&t.off<=-150)t.done=true}}
 function touches(h,x,y,ph){if(!h)return false;const l=x-10,r=x+10,u=y-ph;
  if(Array.isArray(h))return r>h[0]&&l<h[0]+h[2]&&y>h[1]&&u<h[1]+h[3];
  return Math.hypot(h.x-Math.max(l,Math.min(h.x,r)),h.y-Math.max(u,Math.min(h.y,y)))<h.r}
 
 // objects that are only dangerous while they move; at rest they are solid
-const falling=t=>(t.type=="block"||t.type=="drop")&&t.t!==null&&t.t>.35&&t.t<.79;
+const falling=t=>FALLERS.has(t.type)&&t.t!==null&&t.real&&t.t>t.d&&(t.t-t.d)*L.spd<.44;
 const slamming=t=>t.type=="crush"&&clock%2.4>=1.4&&clock%2.4<1.62;
-const solid=t=>/block|drop|crush|hang/.test(t.type)&&!(!P.freeze&&(falling(t)||slamming(t)));
+// a falling-type block is only solid once it has really dropped
+const solid=t=>SOLIDS.has(t.type)&&(!FALLERS.has(t.type)||t.t!==null&&t.real&&t.t>t.d)&&!(!P.freeze&&(falling(t)||slamming(t)));
 function collide(t,ox,oy){const h=hazard(t),ph=P.slide?32:70;if(!touches(h,P.x,P.y,ph))return;const[a,top,w,ht]=h,b=a+w,bot=top+ht;
  if(oy<=top+1&&P.vy>=0){P.y=top;P.vy=0;P.ground=true;P.jumps=0;P.glide=0}
  else if(oy-ph>=bot-1){P.y=bot+ph;P.vy=0}
  else P.x=ox<a+w/2?a-10:b+10}
+// is there room to stand (70px) here?
+function headroom(x,y){return!B.some(b=>!b.dy&&x+9>b.a&&x-9<b.b&&y>b.top&&y-70<b.bot&&y-32>=b.bot-1)
+ &&!L.s.some(([a,b,y1,y2])=>y1===y2&&x>=a&&x<=b&&y1+20>y-70&&y1+20<=y-31)
+ &&!traps.some(t=>t.type=="hang"&&touches(hazard(t),x,y,70))}
 // how each hazard kills: burst (heavy or bladed), stab (sharp points), burn (energy and flame)
-function laugh(k){if(!save.opt.sfx||sfxLevel()<=0)return;try{const v=Math.min(1,.9*sfxLevel()),pop=new Audio("assets/death-pop.mp3"),a=new Audio(`assets/death-${k}.mp3`);a.volume=v;pop.volume=v;pop.onended=()=>a.play().catch(()=>{});pop.play().catch(()=>{})}catch(e){}}
-const KIND={block:"burst",drop:"burst",crush:"burst",blade:"burst",dart:"burst",pend:"burst",spike:"stab",spike2:"stab",thorn:"stab",maybe:"stab",teeth:"stab",spear:"stab",star:"stab",laser:"burn",fire:"burn",zap:"burn"};
+// every death: balloon burst, then the laugh. Two reused players, so phones can unlock them on the first tap.
+const popSnd=new Audio("assets/death-pop.mp3"),laughSnd=new Audio("assets/death-laugh.mp3");
+popSnd.onended=()=>{if(!document.hidden&&save.opt.sfx)laughSnd.play().catch(()=>{})};
+function stopDeathSound(){for(const a of[popSnd,laughSnd])try{a.pause();a.currentTime=0}catch(e){}}
+function laugh(){if(!save.opt.sfx||sfxLevel()<=0)return;try{stopDeathSound();popSnd.volume=laughSnd.volume=Math.min(1,.9*sfxLevel());popSnd.play().catch(()=>{})}catch(e){}}
+const KIND={block:"burst",drop:"burst",crush:"burst",blade:"burst",dart:"burst",pend:"burst",spike:"stab",spike2:"stab",thorn:"stab",maybe:"stab",teeth:"stab",spear:"stab",star:"stab",laser:"burn",fire:"burn",zap:"burn",wave:"stab",ceil:"stab",popup:"stab",smart:"burst",coin:"burst",sdart:"burst",sblade:"burst",slaser:"burn",wall:"stab"};
 function kill(kind,h){const x=P.x,y=P.y,mid=y-(P.slide?18:38),clamp=Phaser.Math.Clamp;
  const d={kind,t:0,bits:[],px:x,py:mid};P.dead=d;P.hook=0;P.vx=0;
  if(h){d.px=Array.isArray(h)?clamp(x,h[0],h[0]+h[2]):h.x;d.py=Array.isArray(h)?clamp(mid,h[1],h[1]+h[3]):h.y}
  const R=(a,b)=>a+Math.random()*(b-a);
  const bit=(len,w,col,oy,sp)=>d.bits.push({x:x+R(-8,8),y:y+oy,vx:R(-sp,sp),vy:R(-sp*1.6,-40),a:R(0,6.3),va:R(-14,14),len,w,col});
  if(kind=="burst"){bit(0,10,0x0b0718,-60,240);bit(20,13,0x0b0718,-40,200);for(let i=0;i<8;i++)bit(17,7,0x0b0718,-30,330);for(let i=0;i<45;i++)bit(0,R(1.5,4.5),0xc2185b,-35,420);}
- laugh(kind);
+ laugh();
  save.deaths++;store();if(save.opt.shake)S.cameras.main.shake(200,kind=="burst"?.016:.008)}
 function animate(dt){const d=P.dead;d.t+=dt;
  for(const b of d.bits){b.vy+=1400*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.va*dt;
   if(b.y>G-3&&b.y<G+25&&plats.some(p=>!p.dy&&b.x>p.x&&b.x<p.x+p.w)){b.y=G-3;b.vy*=-.3;b.vx*=.6;b.va*=.6}}
  if(d.t>1.4)dead()}
 
-function ability(k){if(cool[k]>0)return;const m=MOVES.find(m=>m[0]==k);
- if(k=="tp"){let d=150;while(d>0&&traps.some(t=>touches(hazard(t),P.x+d*P.face,P.y,70)))d-=30;P.x=Math.max(20,P.x+d*P.face)}
- if(k=="sup"){if(!P.ground)return;P.vy=-850}
- if(k=="bounce"){if(!P.ground)return;P.vy=-1000}
- if(k=="fly")P.fly=3;if(k=="glide")P.glide=3;if(k=="dash")P.dash=.3;
- if(k=="freeze")P.freeze=3;if(k=="glow")P.glow=6;if(k=="hook"){const a=anchors().find(a=>(a-P.x)*P.face>0&&Math.abs(a-P.x)<280);if(!a)return say("No ring in reach");P.hook=a}
+function ability(k){if(cool[k]>0||P.crouched&&(k=="sup"||k=="hook"))return;const m=MOVES.find(m=>m[0]==k);
+ if(k=="tp"){const ph=P.slide?32:70,clear=x=>x>=20&&!traps.some(t=>touches(hazard(t),x,P.y,ph))&&!B.some(b=>!b.dy&&x+9>b.a&&x-9<b.b&&P.y>b.top&&P.y-ph<b.bot);
+  let d=150;while(d>0&&!clear(P.x+d*P.face))d-=30;if(d<=0)return say("Blocked");P.x+=d*P.face;P.hook=0}
+ if(k=="sup"){if(!(P.ground||P.coyote>0))return;P.vy=-850;P.ground=false;P.coyote=0;P.jumps=1;P.slide=0}
+ if(k=="fly")P.fly=3;if(k=="dash")P.dash=.3;
+ if(k=="freeze")P.freeze=3;if(k=="glow")P.glow=6;if(k=="hook"){const a=anchors().find(a=>(a-P.x)*P.face>0&&Math.abs(a-P.x)<280);if(!a)return say("No ring in reach");P.hook=a;P.hookT=.85;P.slide=0}
  tone(440,.15,"triangle",.08,880);cool[k]=m[3]}
+const RING=G-185;
 const anchors=()=>L.p.slice(1).map(([x],i)=>[L.p[i][0]+L.p[i][1],x]).filter(([a,b])=>b-a>50).map(([a,b])=>(a+b)/2);
 
 function step(dt){if(P.dead)return animate(dt);const tap=k=>tapped[k];
  MOVES.forEach(([k])=>{cool[k]=Math.max(0,(cool[k]||0)-dt);if(tap(k))ability(k)});
  const dir=(held.right?1:0)-(held.left?1:0);if(dir)P.face=dir;
+ if(P.hook&&tap("jump"))P.hook=0;
  if(tap("slide")&&P.ground&&P.slide<=0){P.slide=.6;tone(200,.3,"sawtooth",.04,70)}
  P.coyote=P.ground?.1:Math.max(0,(P.coyote||0)-dt);P.buf=tap("jump")?.12:Math.max(0,(P.buf||0)-dt);
+ if(P.fly||P.crouched)P.buf=0;
  if(P.buf&&(P.coyote||P.jumps<2)){P.jumps=P.coyote?1:2;P.buf=P.coyote=0;P.vy=P.jumps==1?-620:-540;P.ground=false;P.slide=0;tone(300,.12,"square",.05,600)}
+ const sliding=P.slide>0;
  for(const k of["slide","dash","fly","glide","safe","freeze","glow"])P[k]=Math.max(0,(P[k]||0)-dt);
- P.vx=P.dash?P.face*700:P.slide?P.face*330:dir*260;
- P.vy+=1700*dt;if(P.fly)P.vy=held.jump?-170:40;else if(P.glide&&P.vy>90)P.vy=90;
+ // stay low until there is room to stand
+ if(P.crouched||sliding&&!P.slide){P.crouched=!headroom(P.x,P.y);P.slide=P.crouched?.05:0}
+ P.vx=P.dash?P.face*700:P.crouched?dir*220:P.slide?P.face*330:dir*260;
+ if(P.hook){P.vx=0;P.vy=0}else{P.vy+=1700*dt;if(P.fly)P.vy=held.jump?-170:40;else if(P.glide&&P.vy>90)P.vy=90}
  const oy=P.y,ox=P.x;P.x=Math.max(20,P.x+P.vx*dt);P.y=Math.max(90,P.y+P.vy*dt);P.step+=Math.abs(P.vx)*dt/28;
- if(P.hook){const dx=P.hook-P.x,dy=G-170-P.y,d=Math.hypot(dx,dy);if(d<25){P.hook=0;P.vy=-350;P.jumps=1}else{P.x+=dx/d*650*dt;P.y+=dy/d*650*dt;P.vy=0}}
+ if(P.hook){const dx=P.hook-P.x,dy=RING-P.y,d=Math.hypot(dx,dy);P.hookT-=dt;if(d<25){P.hook=0;P.vy=-350;P.jumps=1}else if(P.hookT<=0){P.hook=0}else{P.x+=dx/d*650*dt;P.y+=dy/d*650*dt}}
  const was=P.ground;P.ground=false;
- for(const p of plats){if(p.t!==null){p.t+=dt;if(p.t>.5)p.dy+=600*dt}
+ for(const p of plats){if(p.t!==null){p.t+=dt;if(p.t>(p.c==2?.25:p.c==3?.16:.5))p.dy+=600*dt}
   if(!p.dy&&P.vy>=0&&oy<=G&&P.y>=G&&P.x+8>p.x&&P.x-8<p.x+p.w){P.y=G;P.vy=0;P.ground=true;P.jumps=0;P.glide=0;if(p.c&&p.t===null)p.t=0}}
  for(const[a,b,y1,y2]of L.s){if(P.x<a||P.x>b)continue;const sy=y1+(y2-y1)*(P.x-a)/(b-a),ph=P.slide?32:70;
   if(P.vy>=0&&oy<=sy+20&&P.y>=sy-(was?20:0)){P.y=sy;P.vy=0;P.ground=true;P.jumps=0;P.glide=0}
   else if(y1===y2&&P.vy<0&&oy-ph>=sy+20&&P.y-ph<sy+20){P.y=sy+20+ph;P.vy=0}}
  for(const b of B){if(b.t!==null){b.t+=dt;if(b.t>.35)b.dy+=700*dt}if(b.dy)continue;const ph=P.slide?32:70;
   if(P.x+9<=b.a||P.x-9>=b.b||P.y<b.top||P.y-ph>=b.bot)continue;
+  P.hook=0;
   if(oy<=b.top+1&&P.vy>=0){P.y=b.top;P.vy=0;P.ground=true;P.jumps=0;P.glide=0;if(b.f&&b.t===null)b.t=0}
   else if(oy-ph>=b.bot-1){P.y=b.bot+ph;P.vy=0}
   else P.x=ox<(b.a+b.b)/2?b.a-9:b.b+9}
- for(const x of L.q)if(held.jump&&Math.abs(P.x-x)<24&&P.y>G-145){P.x=x;P.vy=0;P.y=oy-220*dt;P.jumps=1;if(P.y<=G-140){P.y=G-142;P.x=x+30;P.face=1;P.vy=-250}}
- const tdt=save.opt.relax?dt*.75:dt;if(!P.freeze)clock+=tdt;
- for(const t of traps)if(t.t===null&&/spear|dart|drop/.test(t.type)&&P.ground&&P.y===G&&Math.abs(P.x-t.x)<20){t.t=0;tone(900,.08,"square",.06)}
- for(const t of traps){if(t.t!==null){if(!P.freeze)t.t+=tdt}else if((t.type=="block"&&t.x-P.x<170&&t.x>P.x-20)||(t.type=="blade"&&t.x-P.x<450))t.t=0;
+ for(const x of L.q)if(held.jump&&Math.abs(P.x-x)<24&&P.y>G-145){P.x=x;P.vy=0;P.y=oy-220*dt;P.jumps=1;if(P.y<=G-140){P.y=G-142;P.x=x+30*P.face;P.vy=-250}}
+ const tdt=save.opt.relax?dt*.75:dt;if(!P.freeze)clock+=tdt*L.spd;
+ for(const t of traps){think(t,dt,tdt);
   if(solid(t)){collide(t,ox,oy);continue}
+  if(FALLERS.has(t.type)&&!falling(t))continue;
   const h=hazard(t);if(!P.safe&&!P.glow&&touches(h,P.x,P.y,P.slide?32:70)){return kill(KIND[t.type],h)}}
  time+=dt;trail.push({...P});if(trail.length>60)trail.shift();
  if(P.y>500)return die();
- if(L.c[cpN]!==undefined&&P.x>=L.c[cpN]&&P.ground){cp=L.c[cpN];say(CPS[cpN%CPS.length]);cpN++;tone(660,.25,"triangle",.1,1320)}
+ if(L.c[cpN]!==undefined&&P.x>=L.c[cpN]&&P.ground){cp=L.c[cpN];cpY=G;say(CPS[cpN%CPS.length]);cpN++;tone(660,.25,"triangle",.1,1320)}
  if(P.x>=L.end){save.open=Math.max(save.open,Math.min(level+1,LEVELS.length-1));const t=+time.toFixed(1);save.times[level]=Math.min(t,save.times[level]||t);store();tone(520,.6,"triangle",.1,1560);
-  menu("Level complete",`Time ${t}s. Best ${save.times[level]}s. Deaths ${save.deaths-deathsAt}. Checkpoints ${cpN}/${L.c.length}. You found the way out without finding the floor.`,[level<LEVELS.length-1?["Next level",()=>start(level+1)]:["Levels",home],["Replay",()=>start(level)]])}}
+  menu("Level complete",`Time ${t}s. Best ${save.times[level]}s. Deaths ${save.deaths-deathsAt}. Checkpoints ${cpN}/${L.c.length}. You found the way out without finding the floor.`,[level<LEVELS.length-1?["Next level",()=>start(level+1)]:["Levels",home],["Replay",()=>start(level)]],{esc:home})}}
 
-function draw(g){const cam=S.cameras.main.scrollX;
- const[hi,lo]=[[0x3b2470,0xff8a4c],[0x241a52,0xff6f91],[0x23262f,0xb85a2b],[0x0d2350,0x9fe6ff],[0x2b0f4a,0xd63ad0],[0x12081f,0xc22f4a]][level];g.fillGradientStyle(hi,hi,lo,lo,1).fillRect(cam,0,W,450);
- g.fillStyle(0xffd9a0).fillCircle(cam+W-180,150,45);
- [[.2,0x7a4a8f,150],[.45,0x4b2c6b,100]].forEach(([s,col,h])=>{for(let i=Math.floor(cam*s/110)-1,n=i+Math.ceil(W/110)+3;i<n;i++){const x=i*110+cam*(1-s),v=h+((i*73)%90+90)%90;g.fillStyle(col).fillRect(x,450-v,90,v);g.fillStyle(0xffc073,.5).fillRect(x+20,470-v,8,12).fillRect(x+55,505-v,8,12)}});
- if(!save.opt.calm){const n=performance.now()/1000;for(let i=0;i<30;i++)g.fillStyle(0xffd9a0,.45).fillCircle(cam+((i*137-n*(12+i%5*6))%W+W)%W,(i*71+Math.sin(n+i)*14+400)%400,1+i%3*.6)}
- for(const p of plats){g.fillStyle(p.c?0x4a2a3f:0x120c24).fillRect(p.x,G+p.dy,p.w-3,p.c?22:120);g.fillStyle(p.c?0xffc073:0xff8a4c).fillRect(p.x,G+p.dy,p.w-3,3)}
- for(const[a,b,y1,y2]of L.s){g.fillStyle(0x2a1c48).fillPoints([{x:a,y:y1},{x:b,y:y2},{x:b,y:y2+20},{x:a,y:y1+20}],true);g.lineStyle(3,0xff8a4c).lineBetween(a,y1,b,y2)}
- for(const b of B){g.fillStyle(b.f?0x4a2a3f:0x120c24).fillRect(b.a,b.top+b.dy,b.b-b.a,b.bot-b.top);g.fillStyle(b.f?0xffc073:0xff8a4c).fillRect(b.a,b.top+b.dy,b.b-b.a,3)}
+// ---------- biomes ----------
+// sky top/bottom, celestial body, skyline, block fill, crumbling fill, edge, accent
+const THEMES=[
+ {name:"Sunset Concrete",sky:[0x3b2470,0xff8a4c],body:"sun",line:"city",far:0x7a4a8f,near:0x4b2c6b,fill:0x2a1b33,weak:0x4a2a3f,edge:0xd9693f,acc:0xffc073},
+ {name:"Neon Cyber Grid",sky:[0x07051c,0x9a4cc4],body:"gridsun",line:"towers",far:0x2a1b63,near:0x161042,fill:0x05040d,weak:0x2a0d33,edge:0x35f2ff,acc:0xff3df0},
+ {name:"Industrial Foundry",sky:[0x23262f,0xc9713a],body:"eclipse",line:"cranes",far:0x5a4a45,near:0x362e30,fill:0x3a3f4a,weak:0x6b4030,edge:0xffd23f,acc:0x9aa3b2},
+ {name:"Sunken Temple",sky:[0x0b3a45,0x7fd0b0],body:"crescent",line:"pillars",far:0x1f6a66,near:0x144a4a,fill:0x3d4a3a,weak:0x5a5038,edge:0x8fbf5a,acc:0xbfe8a0},
+ {name:"Cryo Spire",sky:[0x0d2350,0x9fe6ff],body:"planet",line:"spires",far:0x6f9ccc,near:0x44679c,fill:0x24406e,weak:0x5b7fa8,edge:0xeaffff,acc:0xaee8ff},
+ {name:"Toxic Sewers",sky:[0x0c1a12,0x5f8f3a],body:"crescent",line:"pipes",far:0x2f4f2c,near:0x1c3220,fill:0x1d2622,weak:0x34401c,edge:0x6dff5a,acc:0x55705f},
+ {name:"Volcanic Basalt",sky:[0x1c0710,0xc2402a],body:"eclipse",line:"mountains",far:0x5a1f28,near:0x341219,fill:0x1a1216,weak:0x452018,edge:0xff7a1a,acc:0xffc23d},
+ {name:"Void Citadel",sky:[0x05030f,0x8a72c8],body:"planet",line:"monoliths",far:0x231a4a,near:0x150f30,fill:0x0d0a1d,weak:0x33204a,edge:0xf2c14e,acc:0xfff1e6}];
+const themeFor=i=>THEMES[Math.floor(i/5)%THEMES.length];
+const mix=(a,b,k)=>[16,8,0].reduce((o,s)=>o|Math.round((a>>s&255)*(1-k)+(b>>s&255)*k)<<s,0);
+function backdrop(g,th,cam){const v=(level%5)*.05,hi=mix(th.sky[0],th.sky[1],v),lo=mix(th.sky[1],th.sky[0],v/2);g.fillGradientStyle(hi,hi,lo,lo,1).fillRect(cam,0,W,450);
+ const cx=cam+W-180,cy=140,calm=save.opt.calm,n=calm?0:performance.now()/1000;
+ if(th.body=="sun")g.fillStyle(0xffd9a0).fillCircle(cx,cy,45);
+ else if(th.body=="gridsun"){g.fillStyle(0xff3df0,.85).fillCircle(cx,cy,55);g.fillStyle(hi);for(let i=0;i<6;i++)g.fillRect(cx-58,cy+i*10,116,2+i*.8)}
+ else if(th.body=="crescent"){g.fillStyle(0xf4ffd9).fillCircle(cx,cy,38);g.fillStyle(mix(hi,lo,cy/450)).fillCircle(cx+16,cy-9,34)}
+ else if(th.body=="eclipse"){g.fillStyle(th.acc,.35).fillCircle(cx,cy,56);g.fillStyle(th.edge).fillCircle(cx,cy,47);g.fillStyle(0x0b0718).fillCircle(cx+3,cy,43)}
+ else{g.fillStyle(th.acc).fillCircle(cx,cy,32);g.lineStyle(5,th.edge,.9).lineBetween(cx-60,cy+16,cx+60,cy-16)}
+ [[.2,th.far,150],[.45,th.near,100]].forEach(([s,col,h],layer)=>{for(let i=Math.floor(cam*s/120)-1,m=i+Math.ceil(W/120)+3;i<m;i++){const x=i*120+cam*(1-s),r=((i*73)%90+90)%90,v=h+r,y=450-v;g.fillStyle(col);
+  switch(th.line){
+   case"city":g.fillRect(x,y,96,v);g.fillRect(x+30,y-14,3,14);g.fillStyle(0xffc073,.5).fillRect(x+20,y+20,8,12).fillRect(x+55,y+55,8,12);break;
+   case"towers":g.fillRect(x+10,y,60,v);g.fillStyle(layer?th.acc:th.edge,.5).fillRect(x+10,y,60,2).fillRect(x+38,y,2,v);break;
+   case"cranes":g.fillRect(x+40,y,10,v).fillRect(x-4,y,100,7).fillRect(x+84,y,2,34).fillRect(x+74,y+34,22,12);g.fillRect(x,450-v/2,90,v/2);break;
+   case"pillars":g.fillRect(x+20,y,30,v).fillRect(x+10,y,50,10).fillRect(x+14,y+16,42,5);break;
+   case"spires":g.fillTriangle(x,450,x+45,y-40,x+90,450);g.fillStyle(th.acc,.5).fillTriangle(x+36,y-12,x+45,y-40,x+54,y-12);break;
+   case"pipes":g.fillRect(x+10,y,22,v).fillRect(x+6,y,30,8).fillRect(x+10,y+40,120,12).fillRect(x+70,y+25,40,v);break;
+   case"mountains":g.fillTriangle(x-50,450,x+55,y,x+160,450);if(!layer)g.fillStyle(th.edge,.6).fillTriangle(x+43,y+12,x+55,y,x+67,y+12);break;
+   default:g.fillRect(x+18,y,56,v);g.fillStyle(th.edge,.55).fillRect(x+18,y,56,3);g.fillStyle(th.acc,.6).fillCircle(x+46,y-18-Math.sin(n+i)*5,3)}}});
+ if(!calm)for(let i=0;i<26;i++){const up=th.line=="mountains"?-1:1;g.fillStyle(th.acc,.45).fillCircle(cam+((i*137-n*(12+i%5*6))%W+W)%W,((i*71+Math.sin(n+i)*14-(up<0?n*30:0))%400+400)%400,1+i%3*.6)}}
+// one styled solid: platforms and falling blocks. Details are anchored to the object so they never swim.
+function surface(g,th,x,y,w,h,weak,cam,shake=0){
+ const a=Math.max(x,cam-40),b=Math.min(x+w,cam+W+40);if(b<=a)return;const x0=x;
+ g.fillStyle(weak?th.weak:th.fill).fillRect(a+shake,y,b-a,h);
+ const each=(gap,fn,off=0)=>{for(let k=x0+off+Math.max(0,Math.ceil((a-x0-off)/gap))*gap;k<b;k+=gap)fn(k+shake,Math.round((k-x0)/gap))},d=Math.min(h,110),fit=(k,n)=>Math.min(n,b+shake-k);
+ switch(th.name){
+  case"Sunset Concrete":each(150,k=>{g.fillStyle(0x6b5a70).fillRect(k,y+12,fit(k,30),Math.min(12,d));g.lineStyle(2,0x120c24).lineBetween(k+4,y+16,k+fit(k,26),y+16)},40);break;
+  case"Neon Cyber Grid":{const p=save.opt.calm?.85:.7+.3*Math.sin(time*4);each(64,(k,i)=>{g.lineStyle(2,i%2?th.acc:th.edge,p).lineBetween(k+8,y+5,k+8,y+d*.45).lineBetween(k+8,y+d*.45,k+fit(k,34),y+d*.7)});break}
+  case"Industrial Foundry":each(52,k=>{g.lineStyle(3,0x22262e).lineBetween(k,y+9,k+fit(k,50),y+d-3).lineBetween(k,y+d-3,k+fit(k,50),y+9);g.fillStyle(th.acc).fillCircle(k+3,y+10,2)});each(20,k=>g.fillStyle(0x15121a).fillRect(k,y,fit(k,10),5));break;
+  case"Sunken Temple":for(let r=0;r*22<d-6;r++){g.lineStyle(2,0x222b22).lineBetween(a+shake,y+r*22+20,b+shake,y+r*22+20);each(46,k=>g.lineBetween(k,y+r*22,k,y+Math.min(d,r*22+20)),r%2*23)}each(90,k=>{g.fillStyle(th.edge).fillRect(k,y+3,fit(k,22),5);g.fillStyle(th.acc,.8).fillCircle(k+40,y+32,2)},12);break;
+  case"Cryo Spire":each(44,k=>{g.fillStyle(th.acc,.22).fillTriangle(k,y+3,k+fit(k,28),y+3,k+10,y+d*.6);if(h<60)g.fillStyle(th.edge,.8).fillTriangle(k+8,y+h,k+18,y+h,k+13,y+h+9)});g.fillStyle(th.edge,.35).fillRect(a+shake,y+8,b-a,3);break;
+  case"Toxic Sewers":each(16,k=>g.fillStyle(th.acc,.55).fillRect(k,y+6,fit(k,4),d-10));each(130,k=>{g.fillStyle(0x3f5548).fillRect(k,y+16,fit(k,26),10);g.fillStyle(th.edge).fillRect(k+10,y+26,4,8+(save.opt.calm?4:(time*14+k)%14))},30);break;
+  case"Volcanic Basalt":{const p=save.opt.calm?.75:.55+.35*Math.sin(time*3);each(58,(k,i)=>{g.lineStyle(2,i%2?th.acc:th.edge,p).lineBetween(k+6,y+3,k+20,y+d*.35).lineBetween(k+20,y+d*.35,k+12,y+d*.65).lineBetween(k+20,y+d*.35,k+fit(k,40),y+d*.5)});break}
+  default:each(84,k=>{g.lineStyle(2,th.edge,.6).strokeRect(k+10,y+9,fit(k+10,50),Math.max(6,d-18));g.fillStyle(th.acc,.9).fillCircle(k+72,y+16,2)})}
+ g.fillStyle(th.edge).fillRect(a+shake,y,b-a,4);
+ // collapsing tell: jagged cracks
+ if(weak){g.lineStyle(2,0xfff1e6,.85);each(28,k=>g.lineBetween(k+4,y+2,k+14,y+11).lineBetween(k+14,y+11,k+8,y+20),2);
+  if(weak==2)each(28,k=>g.lineBetween(k+14,y+11,k+26,y+6).lineBetween(k+8,y+20,k+18,y+28),2)}}
+
+function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o.t!==null&&!o.dy&&!save.opt.calm?Math.sin(time*80)*2:0;
+ backdrop(g,th,cam);
+ for(const p of plats)surface(g,th,p.x,G+p.dy,p.w-(p.c?3:0),p.c?22:120,p.c===3?3:p.c?p.c:0,cam,p.c?shiver(p):0);
+ for(const[a,b,y1,y2,raised]of L.s){if(b<cam-40||a>cam+W+40)continue;
+  if(y1===y2){if(raised){g.fillStyle(th.near,.55);for(const x of[a+6,b-14])g.fillRect(x,y1+20,8,G-y1-20)}surface(g,th,a,y1,b-a,20,0,cam);continue}
+  const n=Math.max(3,Math.round((b-a)/22)),w=(b-a)/n;g.lineStyle(3,th.acc,.6).lineBetween(a,y1+22,b,y2+22);
+  for(let i=0;i<n;i++){const y=y1+(y2-y1)*(i+1)/n;g.fillStyle(th.fill).fillRect(a+i*w,y,w+1,15);g.fillStyle(th.edge).fillRect(a+i*w,y,w+1,4)}}
+ for(const b of B)surface(g,th,b.a,b.top+b.dy,b.b-b.a,b.bot-b.top,b.f?1:0,cam,b.f?shiver(b):0);
  for(const x of L.q){g.fillStyle(0x6b4a8f).fillRect(x-10,G-140,20,140);g.lineStyle(3,0xffc073);for(let y=G-130;y<G;y+=18)g.lineBetween(x-10,y,x+10,y)}
- for(const t of traps){const h=hazard(t),x=t.x;
-  if(t.type=="star"){g.lineStyle(9,0xff2e63).lineBetween(x-11,h.y-11,x+11,h.y+11).lineBetween(x-11,h.y+11,x+11,h.y-11)}
-  else if(t.type=="teeth"){const[w,y,d]=t.bait;g.fillStyle(0xff2e63);for(let a=0;a<w;a+=20)g.fillTriangle(x+a,y,x+a+20,y,x+a+10,y+14*d)}
-  else if(t.type=="thorn"||t.type=="maybe"){const up=t.type=="maybe"||(clock+x%3)%2.4<1.1?14:4;g.fillStyle(0xc2185b);for(let i=0;i<5;i++)g.fillTriangle(x+i*12,G,x+i*12+12,G,x+i*12+6,G-up)}
-  else if(/spear|dart|drop/.test(t.type)){g.fillStyle(0x8a5a6a).fillRect(x-18,G-3,36,3);if(t.bait&&t.t===null){const y=G-24+Math.sin(time*5)*4;g.fillStyle(0xffd23f).fillCircle(x,y,9);g.lineStyle(2,0xfff1e6).strokeCircle(x,y,5)}
-   if(h){if(t.type=="spear"){g.fillStyle(0xfff1e6).fillRect(h[0]+4,G-56,6,56);g.fillTriangle(h[0],G-54,h[0]+14,G-54,h[0]+7,G-72)}
-    else if(t.type=="dart"){g.lineStyle(5,0xfff1e6).strokeCircle(h.x,h.y,14);g.lineBetween(h.x-20,h.y,h.x+20,h.y)}
-    else{g.fillStyle(0x120c24).fillRect(...h);g.lineStyle(3,0xff2e63).strokeRect(...h)}}
-   else if(t.type=="spear"&&t.t!==null&&t.t<.35)g.fillStyle(0xfff1e6).fillTriangle(x+100,G,x+114,G,x+107,G-10)}
-  else if(t.type=="pend"){g.lineStyle(3,0x120c24).lineBetween(x,G-260,h.x,h.y);g.fillStyle(0xff2e63).fillCircle(h.x,h.y,22)}
-  else if(t.type=="zap"){g.fillStyle(h?0x35f2ff:0x2a5a70).fillRect(x,G-(h?10:3),90,h?10:3)}
-  else if(t.type=="crush"){g.fillStyle(0x120c24).fillRect(...h);g.fillStyle(0xff2e63).fillRect(x,h[1]+h[3]-6,60,6)}
-  else if(t.type=="fire"){g.fillStyle(0x120c24).fillRect(x-4,G-6,38,6);if(h)g.fillStyle(0xffd23f).fillTriangle(x,G,x+30,G,x+15,G-125);else if(clock%2>1.6)g.fillStyle(0xffd23f).fillCircle(x+15,G-10,5)}
-  else if(t.type=="spike"||t.type=="spike2"){const y=t.type=="spike"?G:G-140;g.fillStyle(0xff2e63);for(let i=0;i<3;i++)g.fillTriangle(x+i*20,y,x+i*20+20,y,x+i*20+10,y-22)}
-  else if(t.type=="hang"){g.fillStyle(0x120c24).fillRect(...h);g.fillStyle(0xff2e63).fillRect(x,h[1]+h[3]-8,40,8)}
-  else if(t.type=="laser"){g.fillStyle(0x120c24).fillRect(x-8,0,30,G-330);g.fillStyle(0x35f2ff).fillRect(x,G-330,14,285)}
-  else if(t.type=="block"){const s=t.t!==null&&t.t<.35?Math.sin(t.t*90)*4:0;g.fillStyle(0x120c24).fillRect(h[0]+s,h[1],60,60);g.lineStyle(3,0xff2e63).strokeRect(h[0]+s,h[1],60,60)}
-  else{const b=h||(t.t===null?{x,y:G-24}:null);if(b){g.lineStyle(5,0xff2e63).strokeCircle(b.x,b.y,20);for(let a=0;a<8;a++){const r=a*.785-(t.t||0)*12;g.lineBetween(b.x,b.y,b.x+28*Math.cos(r),b.y+28*Math.sin(r))}}}}
+ const RED=0xff2e63,blink=Math.sin(time*40)>0;
+ const tri=(x,y,n,w,up)=>{for(let i=0;i<n;i++)g.fillTriangle(x+i*w,y,x+i*w+w,y,x+i*w+w/2,y-up)};
+ const saw=(x,y,spin,size=20)=>{g.lineStyle(size/4,RED).strokeCircle(x,y,size);for(let a=0;a<8;a++){const r=a*.785-spin;g.lineBetween(x,y,x+size*1.4*Math.cos(r),y+size*1.4*Math.sin(r))}};
+ const crate=(h,warn)=>{const s=warn?Math.sin(time*90)*4:0;g.fillStyle(0x120c24).fillRect(h[0]+s,h[1],h[2],h[3]);g.lineStyle(warn?5:3,RED).strokeRect(h[0]+s,h[1],h[2],h[3])};
+ for(const t of traps){const h=hazard(t),x=t.x,on=t.t!==null,warn=on&&t.t<(FALLERS.has(t.type)?t.d:.35);
+  if(x<cam-700||x>cam+W+500)continue;
+  if(PLATES.has(t.type)){
+   // camouflaged plates take the floor colour and show only a seam
+   if(t.camo&&!on){g.fillStyle(mix(th.fill,th.edge,.55)).fillRect(x-18,G,36,4);g.lineStyle(1,th.acc,.8).lineBetween(x-18,G,x-18,G+6).lineBetween(x+18,G,x+18,G+6)}else g.fillStyle(0x8a5a6a).fillRect(x-18,G-3,36,3);
+   if(t.bait&&!on){const y=G-24+Math.sin(time*5)*4;g.fillStyle(0xffd23f).fillCircle(x,y,9);g.lineStyle(2,0xfff1e6).strokeCircle(x,y,5)}}
+  switch(t.type){
+   case"wall":{const y=t.bait-40,lit=on&&t.t<.45;g.fillStyle(th.fill,.85).fillRect(x,t.bait-112,26,112);g.fillStyle(th.edge).fillRect(x-3,t.bait-116,32,6);
+    g.fillStyle(0x0b0718).fillRect(x,y-22,5,40);if(lit){g.fillStyle(RED,blink?1:.5).fillRect(x-2,t.lane-6,8,12);g.lineStyle(2,RED,.7).lineBetween(x-70,t.lane,x,t.lane)}if(h)saw(h.x,h.y,t.t*14,14);break}
+   case"star":g.lineStyle(9,RED).lineBetween(x-11,h.y-11,x+11,h.y+11).lineBetween(x-11,h.y+11,x+11,h.y-11);break;
+   case"teeth":{const[w,y,d]=t.bait;g.fillStyle(RED);for(let a=0;a<w;a+=20)g.fillTriangle(x+a,y,x+a+20,y,x+a+10,y+14*d);break}
+   case"thorn":{const p=(clock+x%3)%2.4;g.fillStyle(0xc2185b);tri(x,G,5,12,p<1.1?14:p>1.9&&blink?9:4);break}
+   case"maybe":g.fillStyle(0xc2185b);tri(x,G,5,12,14);break;
+   case"wave":{const{s,rising}=waveAt(x);g.fillStyle(s>.35?RED:0xc2185b);tri(x,G,5,12,s>.35?14:rising&&s>-.45?8:3);break}
+   case"spear":if(h){g.fillStyle(0xfff1e6).fillRect(h[0]+4,G-56,6,56);g.fillTriangle(h[0],G-54,h[0]+14,G-54,h[0]+7,G-72)}else if(warn){g.fillStyle(0xfff1e6).fillTriangle(x+100,G,x+114,G,x+107,G-10);if(blink)g.lineStyle(2,RED).strokeRect(x+100,G-70,14,70)}break;
+   case"sdart":g.fillStyle(0x8a5a6a).fillRect(x-2,G-24,4,24);
+   case"dart":{const y=t.lane??G-55;if(warn&&blink)g.lineStyle(2,RED).lineBetween(x-60,y,x+420,y);if(h){g.lineStyle(5,0xfff1e6).strokeCircle(h.x,h.y,14);g.lineBetween(h.x-20,h.y,h.x+20,h.y)}break}
+   case"coin":if(!on){const y=G-90+Math.sin(time*5)*3;g.fillStyle(0xffd23f).fillCircle(x,y,10);g.lineStyle(2,0xfff1e6).strokeCircle(x,y,6);g.lineStyle(1,th.acc,.35).lineBetween(x,y,x+180,G-260)}
+   case"drop":if(h){crate(h,warn);if(warn)g.fillStyle(RED,.6).fillRect(x+150,G-3,60,3)}break;
+   case"block":if(!on||warn||!t.real)g.fillStyle(th.fill).fillRect(x-6,0,72,12).fillRect(x+27,12,6,Math.max(0,h[1]-12));crate(h,warn);break;
+   case"smart":crate(h,warn);if(!on){g.fillStyle(th.acc).fillRect(h[0]+16,h[1]+24,9,6).fillRect(h[0]+35,h[1]+24,9,6)}break;
+   case"pend":g.lineStyle(3,0x120c24).lineBetween(x,G-260,h.x,h.y);g.fillStyle(RED).fillCircle(h.x,h.y,22);break;
+   case"zap":g.fillStyle(h?0x35f2ff:clock%2.2>1.7&&blink?0xfff1e6:0x2a5a70).fillRect(x,G-(h?10:3),90,h?10:3);break;
+   case"crush":{const p=clock%2.4,s=p>.9&&p<1.4?Math.sin(time*90)*3:0;g.fillStyle(0x120c24).fillRect(h[0]+s,h[1],h[2],h[3]);g.fillStyle(RED).fillRect(x+s,h[1]+h[3]-6,60,6);break}
+   case"fire":g.fillStyle(0x120c24).fillRect(x-4,G-6,38,6);if(h)g.fillStyle(0xffd23f).fillTriangle(x,G,x+30,G,x+15,G-125);else if((clock+(t.bait||0))%2>1.5)g.fillStyle(blink?0xffd23f:0xff8a4c).fillCircle(x+15,G-10,6);break;
+   case"spike":case"spike2":g.fillStyle(RED);tri(x,t.type=="spike"?G:G-140,3,20,22);break;
+   case"hang":g.fillStyle(0x120c24).fillRect(...h);g.fillStyle(RED).fillRect(x,h[1]+h[3]-8,40,8);break;
+   case"ceil":{g.fillStyle(0x120c24).fillRect(x-4,G-158,58,8);g.fillStyle(RED,on&&t.t<.45&&blink?1:.45);const len=h?105:warn||on&&t.t<.45?18:4;if(h)g.fillRect(x+4,G-150,3,80).fillRect(x+24,G-150,3,80).fillRect(x+43,G-150,3,80);for(let i=0;i<3;i++)g.fillTriangle(x+i*17,G-150+(h?75:0),x+i*17+16,G-150+(h?75:0),x+i*17+8,G-150+(h?len:len));if(on&&t.t<.45&&blink)g.lineStyle(2,RED).strokeRect(x,G-150,50,105);break}
+   case"popup":if(h){g.fillStyle(RED);tri(x,G,5,12,18)}else{g.fillStyle(on&&blink?RED:0x8a5a6a,on?1:.6).fillRect(x,G-3,60,3)}break;
+   case"laser":g.fillStyle(0x120c24).fillRect(x-8,0,30,G-330);g.fillStyle(0x35f2ff).fillRect(x,G-330,14,285);break;
+   case"slaser":{const p=clock%3.6;g.fillStyle(0x120c24).fillRect(x-10,0,34,28);g.fillStyle(th.edge).fillRect(x-10,24,34,4);if(h)g.fillStyle(0xff3df0).fillRect(...h);else if((p>.5&&p<1)||(p>2.1&&p<2.6)){const end=p<1?G:G-45;g.lineStyle(blink?3:1,0xff3df0).lineBetween(x+7,G-330,x+7,end);g.fillStyle(0xff3df0).fillRect(x-4,end-2,22,3)}break}
+   case"sblade":if(h)saw(h.x,h.y,(t.t||0)*12);else if(!on)saw(x,G-24,0);if(h&&t.wait>0&&blink)g.lineStyle(3,0xfff1e6).strokeCircle(h.x,h.y,34);break;
+   default:{const b=h||(!on?{x,y:G-24}:null);if(b)saw(b.x,b.y,(t.t||0)*12)}}}
  L.c.forEach((x,i)=>{g.fillStyle(0x120c24).fillRect(x,G-60,4,60);g.fillStyle(i<cpN?0x35f2ff:0xfff1e6).fillTriangle(x+4,G-60,x+30,G-50,x+4,G-40)});
  g.fillStyle(0x120c24).fillRect(L.end-8,G-112,60,112);g.fillStyle(0xffd23f).fillRect(L.end,G-104,44,104);g.fillStyle(0x120c24).fillCircle(L.end+34,G-50,4);
- for(const a of anchors())g.lineStyle(4,0xfff1e6,.8).strokeCircle(a,G-200,9);
- if(P.hook)g.lineStyle(2,0xfff1e6).lineBetween(P.x,P.y-45,P.hook,G-200);
+ for(const a of anchors())g.lineStyle(4,0xfff1e6,.8).strokeCircle(a,RING,9);
+ if(P.hook)g.lineStyle(2,0xfff1e6).lineBetween(P.x,P.y-45,P.hook,RING);
  const{x,y,face:f,dead:D}=P,s=Math.sin(P.step);
  if(D&&D.kind=="burst"){for(const b of D.bits){if(b.len){const c=Math.cos(b.a)*b.len/2,n=Math.sin(b.a)*b.len/2;g.lineStyle(b.w,b.col).lineBetween(b.x-c,b.y-n,b.x+c,b.y+n)}else g.fillStyle(b.col).fillCircle(b.x,b.y,b.w)}
   if(D.t<.18)g.fillStyle(0xfff1e6,1-D.t/.18).fillCircle(x,y-35,30+D.t*250);return}
@@ -305,10 +587,10 @@ function draw(g){const cam=S.cameras.main.scrollX;
 new Phaser.Game({type:Phaser.AUTO,parent:"game",width:800,height:450,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},input:{keyboard:false},scene:{
  create(){S=this;this.g=this.add.graphics();const st={fontFamily:"Barlow Condensed, sans-serif",fontSize:"22px",color:"#fff1e6",stroke:"#120c24",strokeThickness:5};
   this.hud=this.add.text(12,10,"",st).setScrollFactor(0);this.note=this.add.text(400,70,"",st).setOrigin(.5).setScrollFactor(0);L=LEVELS[0];cp=640;cpN=0;respawn();size();home()},
- update(_,d){const w=Math.max(700,Math.round(450*innerWidth/innerHeight));if(w!==W){W=w;this.scale.setGameSize(W,450);this.note.x=W/2}const dt=Math.min(d/1000,1/30);if(run&&(save.opt.desk||!tall.matches)){step(dt);msgT-=dt}for(const k in tapped)delete tapped[k];
+ update(_,d){const w=Math.max(700,Math.round(450*innerWidth/innerHeight));if(w!==W){W=w;this.scale.setGameSize(W,450);this.note.x=W/2}const dt=Math.min(d/1000,1/30);if(run&&(isDesk()||!tall.matches)){step(dt);msgT-=dt}for(const k in tapped)delete tapped[k];
   const c=this.cameras.main;if($("menu").className=="home"&&!$("menu").hidden&&!save.opt.calm){P.step+=Math.min(d,33)/90;P.vx=260}
   c.scrollX+=(Phaser.Math.Clamp(P.x-320+P.face*60,0,Math.max(0,L.end+200-W))-c.scrollX)*Math.min(1,dt*6);
-  this.g.clear();draw(this.g);this.hud.setText(`Level ${level+1}   Checkpoints ${cpN}/${L.c.length}   Time ${time.toFixed(1)}   Deaths ${save.deaths}`+(save.opt.desk?"\n"+MOVES.map(m=>`${m[2]} ${m[1]}${cool[m[0]]>0?" "+Math.ceil(cool[m[0]]):""}`).join("   "):""));this.note.setText(msgT>0?msg:"");
+  this.g.clear();draw(this.g);this.hud.setText(`Level ${level+1} · ${themeFor(level).name}   Checkpoints ${cpN}/${L.c.length}   Time ${time.toFixed(1)}   Deaths ${save.deaths}`+(isDesk()?"\n"+MOVES.map(m=>`${m[2]} ${m[1]}${cool[m[0]]>0?" "+Math.ceil(cool[m[0]]):""}`).join("   "):""));this.note.setText(msgT>0?msg:"");
   MOVES.forEach(([k])=>$(k).lastChild.textContent=cool[k]>0?Math.ceil(cool[k]):"")}}});
-</script><script>if("serviceWorker"in navigator&&/^https?:/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</script>
 </body></html>
