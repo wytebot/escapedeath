@@ -54,3 +54,6 @@ Levels 1-6 are handcrafted; 7-500 are built deterministically from chunks in fiv
 - `node tools/solve.js [from] [to]`: a bot with the real movement code, no special moves, every bluff thorn, top block and wall blade real. All 500 cleared, also with `RAND=0.99` (they bluff). It knows trap timing in advance, so it shows a route exists, not that a person will find it fair.
 - Not tested with real Phaser, on a phone or by a human player.
 - Put Phaser 3.80.1's `phaser.min.js` in `vendor/` to run without the CDN.
+
+### Special move charges
+Each special move starts each level with 3 charges. When a charge is spent, one charge returns every 15 seconds until the move is back at 3. The on-screen move buttons and desktop HUD show remaining charges and the next recharge countdown. Moves that cannot execute do not consume a charge.

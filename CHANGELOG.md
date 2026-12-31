@@ -39,3 +39,17 @@
 - Stair tread tops now align with the ramp's interpolated collision height, making the climb read more clearly and consistently.
 - Existing per-level deterministic layer generation and randomized falling-block bluff behavior are preserved.
 - Verification: `node tools/verify.js` passes for all 500 levels (500 unique raised-layer layouts, 500 unique names, zero failures). `node tools/solve.js 1 20` passes (levels 2–20; the solver's range is inclusive in its report).
+
+## Special-move charge system
+- Each special move now starts with 3 charges per level.
+- One charge regenerates every 15 seconds while below the 3-charge cap.
+- The HUD and touch buttons show remaining charges and the next recharge countdown; empty moves are visibly marked.
+- Failed attempts that cannot execute (for example, grapple with no ring in reach or blocked teleport) do not consume a charge.
+
+## Keyboard reliability and tutorial update
+- Added a dedicated Tutorial & PC Controls page to the main menu and pause menu.
+- Documented keyboard, touchscreen, special-move requirements, hazards, checkpoints, and level completion.
+- Fixed PC `R` retry so it works at any time during active play, not only after death.
+- Replaced silent Super Jump and Grapple failures with clear on-screen explanations; unsuccessful activations do not consume charges.
+- Retained independent 3-charge / 15-second recharge behaviour for every special move.
+- Validation: inline JavaScript syntax check passed; 500-level verifier passed with zero failures. Full solver timed out and is not claimed as passed.

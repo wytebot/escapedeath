@@ -43,7 +43,7 @@ body.calm *{animation:none!important;transition:none!important}
 <script>window.Phaser||document.write('<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"><\/script>')</script>
 <script>
 /* ESCAPE DEATH
- CONTROLS  A/D or Left/Right move · Space/W/Up jump · S/Down slide · Q E F G T H Y special moves
+ CONTROLS  A/D or Left/Right move · Space/W/Up jump · S/Down slide · Q E F G T H Y special moves (3 charges each; +1 every 15s)
    Menus: Up/Down or W/S highlight · Enter/Space select · Esc back, pause, resume or leave replay · R retry checkpoint
  LEVELS    1-6 handcrafted, 7-500 built from CHUNKS by tier (see TIERS). Same level number = same layout.
  TRAPS     Plates and triggers warn for at least 0.35s real time; cycling traps warn before they fire.
@@ -242,7 +242,8 @@ function unlockAudio(){musicStarted=true;if(bgm.paused)applyMusic();if(unlocked)
  for(const a of[popSnd,laughSnd]){a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false;unlocked=false})}}
 for(const e of["pointerup","touchend","keydown"])addEventListener(e,unlockAudio);
 const store=()=>{try{localStorage.dtf=JSON.stringify(save)}catch(e){}try{applyMusic()}catch(e){}};
-const held={},tapped={},cool={};let S,L,P,traps,plats,B,run=false,level=0,cp,cpY,cpN,clock,msg,msgT;
+const held={},tapped={},charges={},recharge={};let S,L,P,traps,plats,B,run=false,level=0,cp,cpY,cpN,clock,msg,msgT;
+MOVES.forEach(([k])=>{charges[k]=3;recharge[k]=0});
 const press=k=>{held[k]=true;tapped[k]=true};
 const KEYS={KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",Space:"jump",KeyW:"jump",ArrowUp:"jump",KeyS:"slide",ArrowDown:"slide"};
 const man=(x,y)=>`<circle cx="${x}" cy="${y}" r="2"/>`;
@@ -284,7 +285,7 @@ function menuKey(e){const m=$("menu");
  if(e.code=="Escape"&&menuOpts.esc){e.preventDefault();menuOpts.esc()}
  else if(e.code=="KeyR"&&menuOpts.retry){e.preventDefault();retry()}}
 addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=KEYS[e.code];setKb(true);
- if(run){if(e.code=="Escape"){e.preventDefault();if(!e.repeat)pause()}else if(e.code=="KeyR"&&P.dead){if(!e.repeat)retry()}else if(k){e.preventDefault();if(!e.repeat)press(k)}return}
+ if(run){if(e.code=="Escape"){e.preventDefault();if(!e.repeat)pause()}else if(e.code=="KeyR"){e.preventDefault();if(!e.repeat)retry()}else if(k){e.preventDefault();if(!e.repeat)press(k)}return}
  if(k&&!e.repeat)held[k]=true;menuKey(e)});
 addEventListener("keyup",e=>{const k=KEYS[e.code];if(k)held[k]=false;if(e.code=="Space"&&!$("menu").hidden)e.preventDefault()});
 addEventListener("pointerdown",e=>{if(e.pointerType=="touch")setKb(false)});
@@ -297,12 +298,12 @@ const size=()=>{document.body.classList.toggle("big",save.opt.big);document.body
 const page=(t,x)=>menu(t,x,[["Back",home]],{esc:home});
 function settings(){const o=save.opt,flip=k=>()=>{o[k]=!o[k];store();size();settings()},on=k=>o[k]?"on":"off";
  menu("Setup","Tap a row to change it.",[[`Difficulty: ${o.relax?"Relaxed (slower traps)":"Normal"}`,flip("relax")],[`Controls: ${{auto:"Auto",keys:"Keyboard",touch:"Touch"}[o.ctrl]}`,()=>{o.ctrl={auto:"keys",keys:"touch",touch:"auto"}[o.ctrl];o.desk=isDesk();store();size();settings()}],[`Button size: ${o.big?"large":"normal"}`,flip("big")],[`Volume: ${Math.round(o.vol*100)}%`,()=>{o.vol=o.vol>=1?0:o.vol+.25;store();settings();tone(440,.1)}],[`Music: ${on("music")}`,flip("music")],[`Music volume: ${Math.round((o.mv??1)*100)}%`,()=>{o.mv=(o.mv??1)>=1?0:(o.mv??1)+.25;store();settings()}],[`Sound effects: ${on("sfx")}`,flip("sfx")],[`Effects volume: ${Math.round((o.sv??1)*100)}%`,()=>{o.sv=(o.sv??1)>=1?0:(o.sv??1)+.25;store();settings();click()}],[`Camera shake: ${on("shake")}`,flip("shake")],[`Reduced motion: ${on("calm")}`,flip("calm")],["Reset progress",()=>menu("Reset progress?","Levels, best times and deaths will be erased.",[["Erase",()=>{save.open=save.deaths=0;save.times={};store();home()}],["Cancel",settings]],{esc:settings})],["Back",home]],{esc:home})}
-const moves=()=>page("Special moves",MOVES.map(m=>`<b>${m[1]}</b> (${m[2]}), recharges in ${m[3]}s`).join("<br>")+"<br>Glow surrounds you with a light shield that protects against traps for 6s (it does not save you from a fall). All are available in every level.");
+const moves=()=>page("Special moves",MOVES.map(m=>`<b>${m[1]}</b> (${m[2]}), 3 charges; restores 1 charge every 15s`).join("<br>")+"<br>Glow surrounds you with a light shield that protects against traps for 6s (it does not save you from a fall). Each special move starts with 3 charges. Every 15 seconds, one spent charge is restored (up to 3).");
 const TIPS=["The floor is innocent until proven otherwise.","If the ceiling looks busy, slide.","A shiny coin is rarely free.","Some thorns are bluffing. Some are not.","Look up before you step forward.","Teleport is a perfectly honest way to cheat."];
 let levelPage=0;
 function levels(page=levelPage){levelPage=Math.max(0,Math.min(19,page));const first=levelPage*25;const items=LEVELS.slice(first,first+25).map((l,j)=>{const i=first+j;return [i<=save.open?`${i+1}. ${l.name}${save.times[i]?` (${save.times[i]}s)`:""}`:`${i+1}. Locked`,()=>i<=save.open&&start(i)]});
  items.push(["◀ Previous 25",()=>levels(levelPage-1)]);items.push([`Page ${levelPage+1} / 20 · Levels ${first+1}–${Math.min(first+25,500)}`,()=>{}]);items.push(["Next 25 ▶",()=>levels(levelPage+1)]);items.push(["Back",home]);menu("Levels",`500 stages · Unlocked through level ${Math.min(save.open+1,500)}`,items,{esc:home})}
-const how=()=>page("How to play",(isDesk()?"A/D or arrow keys move. Space, W or Up jumps (press twice to double jump). S or Down slides. Q, E, F, G, T, H and Y use special moves. Esc pauses and resumes. R retries from the checkpoint. In menus use Up/Down and Enter.":"Left side: Back and Run. Right side: Jump (tap twice to double jump), Slide under lasers and raised crushers, and special moves.")+" Grapple pulls you to a ring over a gap. Time freeze stops moving traps. Hold Jump at a striped pillar to climb to the upper deck, or run underneath and slide below the hanging bars. Do not trust thorns: some are harmless, and which ones changes every attempt. Floor plates fire spears, flying blades or falling blocks, and a shiny coin may be bait. Jump over them. Fallen blocks, resting crushers and hanging bars are solid and safe to touch; blocks and crushers only kill while coming down. Touch a flag to save a checkpoint. Glow is a protective light shield against traps. Cracked floor crumbles fast, a thin red line means a dart or laser is about to fire, and a shaking outline means something is about to drop. Jump onto stairs to reach the upper decks, or walk underneath them. Wall slots glow before firing a blade. A shaking block may drop or may be bluffing. There is no time limit: a level ends when you reach the yellow door.");
+const how=()=>page("Tutorial & controls",`<b>PC KEYBOARD</b><br>Move: A / D or ← / →<br>Jump: Space / W / ↑ (press again for double jump)<br>Slide: S / ↓<br>Teleport: Q · Super Jump: E · Flight: F · Dash: G<br>Time Freeze: T · Grapple: H · Glow Shield: Y<br>Pause / resume: Esc · Retry checkpoint: R<br>Menu navigation: ↑ / ↓, Enter / Space, Esc<br><br><b>TOUCHSCREEN</b><br>Use the left-side arrows to move. Use the right-side Jump, Slide and special-move buttons. Tap Jump twice to double-jump. Rotate your phone to landscape.<br><br><b>SPECIAL MOVES</b><br>Each move has its own 3-charge meter. One charge restores every 15 seconds, up to 3. Flight lasts 3 seconds; Dash is a short burst; Time Freeze lasts 3 seconds; Glow protects against traps for 6 seconds. Super Jump requires you to be standing. Grapple requires a ring ahead within reach. Teleport needs a clear landing spot. A move that cannot activate tells you why and does not spend a charge.<br><br><b>LEARN THE COURSE</b><br>Jump over floor plates and spike pits. Slide beneath low bars and raised crushers. Jump onto stairs to reach upper decks, or travel underneath them. Watch wall slots: they glow before firing blades. Cracked floor collapses after contact. A shaking block may fall—or bluff. Fake floor panels can collapse and reveal a cliff or spikes. Some thorns are harmless; their behaviour can change each attempt. Resting blocks and crushers are solid, but moving ones are dangerous. Touch checkpoint flags to save progress. Reach the yellow exit door to finish the level. There is no time limit.`);
 const legal=()=>page("Credits and legal","Made with Phaser 3 (MIT licence). Font: Barlow Condensed (OFL). Privacy: progress and settings are stored only on your device. Terms: [publisher name], [contact email] and legal review are still needed before release.");
 function stopReplay(){clearInterval(ghost);ghost=null;P=replayBack;dead()}
 let replayBack;
@@ -312,20 +313,20 @@ function menu(title,text,items,opts={}){run=false;skipLoad=null;menuOpts=opts;me
  if(kbUsed)(m.querySelector(".main")||m.querySelector("button"))?.focus({preventScroll:true})}
 const retry=()=>{respawn();go()};
 const go=()=>{$("menu").hidden=true;for(const k in tapped)delete tapped[k];run=true};
-const home=()=>{$("menu").onclick=null;clearTimeout(loadT);clearInterval(ghost);ghost=null;menu("Escape Death",`Think fast. Move smart. Deaths so far: ${save.deaths}`,[[save.open?"Continue":"Play",()=>start(save.open)],["Levels",levels],["Special moves",moves],["Setup",settings],["How to play",how],["Credits and legal",legal]])};
-const pause=()=>menu("Paused","Esc resumes. R retries from the checkpoint. A/D move, Space jumps twice, S slides.",[["Resume",go],["Retry checkpoint",retry],["Restart level",()=>start(level)],["Main menu",home]],{esc:go,retry:1});
+const home=()=>{$("menu").onclick=null;clearTimeout(loadT);clearInterval(ghost);ghost=null;menu("Escape Death",`Think fast. Move smart. Deaths so far: ${save.deaths}`,[[save.open?"Continue":"Play",()=>start(save.open)],["Levels",levels],["Special moves",moves],["Tutorial & PC controls",how],["Setup",settings],["Credits and legal",legal]])};
+const pause=()=>menu("Paused","Esc resumes. R retries from the checkpoint. A/D move, Space jumps twice, S slides.",[["Resume",go],["Retry checkpoint",retry],["Restart level",()=>start(level)],["Tutorial & controls",how],["Main menu",home]],{esc:go,retry:1});
 function lock(){if(!isDesk()&&matchMedia("(pointer:coarse)").matches)try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{})}catch(e){}}
 let loadT,deathsAt=0;
-function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpY=G;cpN=0;time=0;deathsAt=save.deaths;respawn();
+function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpY=G;cpN=0;time=0;deathsAt=save.deaths;MOVES.forEach(([k])=>{charges[k]=3;recharge[k]=0});respawn();
  const begin=()=>{clearTimeout(loadT);skipLoad=null;$("menu").onclick=null;say(L.name);go()};
  const ms=save.opt.calm?LOAD_MS/2:LOAD_MS;document.documentElement.style.setProperty("--load-ms",ms+"ms");
  menu(`Level ${i+1}: ${L.name}`,TIPS[i%TIPS.length],[["Skip",begin]],{esc:home});$("menu").insertAdjacentHTML("beforeend",'<div class="bar"><i></i></div>');
  skipLoad=begin;setTimeout(()=>{if(skipLoad===begin)$("menu").onclick=begin},250);loadT=setTimeout(begin,ms)}
 function respawn(){P={x:cp,y:cpY??G,vx:0,vy:0,ground:true,jumps:0,slide:0,dash:0,fly:0,glide:0,safe:.6,face:1,step:0};
  plats=L.p.map(([x,w,c])=>({x,w,c,t:null,dy:0}));B=L.b.map(([a,b,top,bot,f])=>({a,b,top,bot,f,t:null,dy:0}));
- traps=L.t.map(([type,x,bait,camo])=>({type,x,bait,camo,t:null,real:Math.random()<.6,h:0,off:0,dir:1,wait:0,d:.35+Math.random()*.3}));clock=0;trail=[];for(const k in cool)cool[k]=0}
+ traps=L.t.map(([type,x,bait,camo])=>({type,x,bait,camo,t:null,real:Math.random()<.6,h:0,off:0,dir:1,wait:0,d:.35+Math.random()*.3}));clock=0;trail=[]}
 function say(t){msg=t;msgT=2.5}
-const dead=()=>menu("You died",DEATHS[save.deaths%DEATHS.length],[["Retry checkpoint",retry],["Watch replay",replay],["Restart level",()=>start(level)],["Main menu",home]],{retry:1});
+const dead=()=>menu("You died",DEATHS[save.deaths%DEATHS.length],[["Retry checkpoint",retry],["Watch replay",replay],["Restart level",()=>start(level)],["Tutorial & controls",how],["Main menu",home]],{retry:1});
 function die(){save.deaths++;store();laugh();if(save.opt.shake)S.cameras.main.shake(200,.012);dead()}
 // hazard rectangle [x,y,w,h] or circle {x,y,r}
 const FALLERS=new Set(["block","drop","smart","coin"]),PLATES=new Set(["spear","dart","drop"]),SOLIDS=new Set(["block","drop","smart","coin","crush","hang"]);
@@ -413,18 +414,22 @@ function animate(dt){const d=P.dead;d.t+=dt;
   if(b.y>G-3&&b.y<G+25&&plats.some(p=>!p.dy&&b.x>p.x&&b.x<p.x+p.w)){b.y=G-3;b.vy*=-.3;b.vx*=.6;b.va*=.6}}
  if(d.t>1.4)dead()}
 
-function ability(k){if(cool[k]>0||P.crouched&&(k=="sup"||k=="hook"))return;const m=MOVES.find(m=>m[0]==k);
- if(k=="tp"){const ph=P.slide?32:70,clear=x=>x>=20&&!traps.some(t=>touches(hazard(t),x,P.y,ph))&&!B.some(b=>!b.dy&&x+9>b.a&&x-9<b.b&&P.y>b.top&&P.y-ph<b.bot);
-  let d=150;while(d>0&&!clear(P.x+d*P.face))d-=30;if(d<=0)return say("Blocked");P.x+=d*P.face;P.hook=0}
- if(k=="sup"){if(!(P.ground||P.coyote>0))return;P.vy=-850;P.ground=false;P.coyote=0;P.jumps=1;P.slide=0}
+function ability(k){if(charges[k]<=0){say(`${MOVES.find(m=>m[0]==k)?.[1]||"Move"} empty · next charge in ${Math.ceil(15-recharge[k])}s`);return}if(P.crouched&&(k=="sup"||k=="hook"))return say(k=="sup"?"Stand up before using Super Jump":"Stand up before using Grapple");
+ if(k=="sup"&&!(P.ground||P.coyote>0))return say("Super Jump needs a grounded take-off");
+ let tpDest=null,hookTarget=null;
+ if(k=="tp"){const ph=P.slide?32:70,clear=x=>x>=20&&!traps.some(t=>touches(hazard(t),x,P.y,ph))&&!B.some(b=>!b.dy&&x+9>b.a&&x-9<b.b&&P.y>b.top&&P.y-ph<b.bot);let d=150;while(d>0&&!clear(P.x+d*P.face))d-=30;if(d<=0)return say("Teleport blocked");tpDest=P.x+d*P.face}
+ if(k=="hook"){hookTarget=anchors().find(a=>(a-P.x)*P.face>0&&Math.abs(a-P.x)<280);if(!hookTarget)return say("Grapple needs a visible ring ahead (within 280px)")}
+ if(k=="tp"){P.x=tpDest;P.hook=0}
+ if(k=="sup"){P.vy=-850;P.ground=false;P.coyote=0;P.jumps=1;P.slide=0}
  if(k=="fly")P.fly=3;if(k=="dash")P.dash=.3;
- if(k=="freeze")P.freeze=3;if(k=="glow")P.glow=6;if(k=="hook"){const a=anchors().find(a=>(a-P.x)*P.face>0&&Math.abs(a-P.x)<280);if(!a)return say("No ring in reach");P.hook=a;P.hookT=.85;P.slide=0}
- tone(440,.15,"triangle",.08,880);cool[k]=m[3]}
+ if(k=="freeze")P.freeze=3;if(k=="glow")P.glow=6;if(k=="hook"){P.hook=hookTarget;P.hookT=.85;P.slide=0}
+ charges[k]--;if(charges[k]<3&&recharge[k]<=0)recharge[k]=15;
+ tone(440,.15,"triangle",.08,880)}
 const RING=G-185;
 const anchors=()=>L.p.slice(1).map(([x],i)=>[L.p[i][0]+L.p[i][1],x]).filter(([a,b])=>b-a>50).map(([a,b])=>(a+b)/2);
 
 function step(dt){if(P.dead)return animate(dt);const tap=k=>tapped[k];
- MOVES.forEach(([k])=>{cool[k]=Math.max(0,(cool[k]||0)-dt);if(tap(k))ability(k)});
+ MOVES.forEach(([k])=>{if(charges[k]<3){recharge[k]-=dt;if(recharge[k]<=0){charges[k]++;recharge[k]=charges[k]<3?15:0}}if(tap(k))ability(k)});
  const dir=(held.right?1:0)-(held.left?1:0);if(dir)P.face=dir;
  if(P.hook&&tap("jump"))P.hook=0;
  if(tap("slide")&&P.ground&&P.slide<=0){P.slide=.6;tone(200,.3,"sawtooth",.04,70)}
@@ -590,7 +595,7 @@ new Phaser.Game({type:Phaser.AUTO,parent:"game",width:800,height:450,scale:{mode
  update(_,d){const w=Math.max(700,Math.round(450*innerWidth/innerHeight));if(w!==W){W=w;this.scale.setGameSize(W,450);this.note.x=W/2}const dt=Math.min(d/1000,1/30);if(run&&(isDesk()||!tall.matches)){step(dt);msgT-=dt}for(const k in tapped)delete tapped[k];
   const c=this.cameras.main;if($("menu").className=="home"&&!$("menu").hidden&&!save.opt.calm){P.step+=Math.min(d,33)/90;P.vx=260}
   c.scrollX+=(Phaser.Math.Clamp(P.x-320+P.face*60,0,Math.max(0,L.end+200-W))-c.scrollX)*Math.min(1,dt*6);
-  this.g.clear();draw(this.g);this.hud.setText(`Level ${level+1} · ${themeFor(level).name}   Checkpoints ${cpN}/${L.c.length}   Time ${time.toFixed(1)}   Deaths ${save.deaths}`+(isDesk()?"\n"+MOVES.map(m=>`${m[2]} ${m[1]}${cool[m[0]]>0?" "+Math.ceil(cool[m[0]]):""}`).join("   "):""));this.note.setText(msgT>0?msg:"");
-  MOVES.forEach(([k])=>$(k).lastChild.textContent=cool[k]>0?Math.ceil(cool[k]):"")}}});
+  this.g.clear();draw(this.g);this.hud.setText(`Level ${level+1} · ${themeFor(level).name}   Checkpoints ${cpN}/${L.c.length}   Time ${time.toFixed(1)}   Deaths ${save.deaths}`+(isDesk()?"\n"+MOVES.map(m=>`${m[2]} ${m[1]} ${charges[m[0]]}/3${charges[m[0]]<3?" · "+Math.ceil(recharge[m[0]])+"s":""}`).join("   "):""));this.note.setText(msgT>0?msg:"");
+  MOVES.forEach(([k])=>{$(k).lastChild.textContent=charges[k]+(charges[k]<3?" · "+Math.ceil(recharge[k])+"s":"");$(k).classList.toggle("empty",charges[k]===0)})}}});
 </script>
 </body></html>
