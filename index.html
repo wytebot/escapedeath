@@ -18,7 +18,7 @@ body:has(#menu:not([hidden])) .side,body:has(#menu:not([hidden])) #pause,body:ha
 .c{background:linear-gradient(145deg,#39265fdd,#17102ee8);border:2px solid #f7d9a5b8;box-shadow:inset 0 2px 5px #ffffff25,0 5px 0 #090616,0 7px 16px #08051188;position:relative;width:clamp(44px,13vh,56px);aspect-ratio:1;border-radius:50%;padding:0;display:grid;place-items:center}
 .c.lg{width:clamp(60px,19vh,78px);border-color:#ffd36e}
 .c:active{background:linear-gradient(145deg,#ffb04a,#e64b6c);border-color:#fff4d8;transform:translateY(3px);box-shadow:inset 0 2px 5px #ffffff55,0 2px 0 #090616}.c svg{filter:drop-shadow(0 2px 2px #090616);width:66%;height:66%;fill:none;stroke:#fff3d7;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.c b{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;background:#161032cc;font-size:20px;pointer-events:none}.c b:empty{display:none}
+.c b{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;display:grid;place-items:center;background:#161032;border:1px solid #f7d9a5;font-size:11px;line-height:1;white-space:nowrap;pointer-events:none}.c b:empty{display:none}
 #pause{position:fixed;z-index:2;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:44px}
 #full{position:fixed;z-index:2;top:calc(8px + env(safe-area-inset-top));right:calc(60px + env(safe-area-inset-right));width:44px}
 #turn{display:none;position:fixed;inset:0;z-index:4;background:var(--bg);place-content:center;text-align:center;font-size:28px}
@@ -104,7 +104,7 @@ LEVELS.forEach((l,i)=>{const mine=[];l.tier=1;l.spd=.85;l.s??=[];l.q??=[];l.b??=
 // Every level gets its own seeded sequence of heights, lengths and breaks. l.s entries: [x1,x2,y1,y2,1]
 const LOW=G-50,MID=G-160,HIGH=G-255;
 // block patterns [dx,width,top above ground,thickness]; thickness 0 = solid down to the floor
-const FLAT=true,TH=36;
+const FLAT=false,TH=36;
 const PATTERNS=[null,
  [[0,130,130,50],[180,130,185,50],[360,130,240,50]], // stairway
  [[0,90,130,50],[150,90,245,65],[300,90,130,50],[450,90,245,65]], // checker
@@ -533,8 +533,8 @@ function surface(g,th,x,y,w,h,weak,cam,shake=0){
  const a=Math.max(x,cam-40),b=Math.min(x+w,cam+W+40);if(b<=a)return;const x0=x;
  g.fillStyle(weak?th.weak:th.fill).fillRect(a+shake,y,b-a,h);
  const each=(gap,fn,off=0)=>{for(let k=x0+off+Math.max(0,Math.ceil((a-x0-off)/gap))*gap;k<b;k+=gap)fn(k+shake,Math.round((k-x0)/gap))},d=Math.min(h,110),fit=(k,n)=>Math.min(n,b+shake-k);
+ each(16,k=>g.fillStyle(th.edge).fillRect(k+3,y-5,Math.max(0,fit(k+3,8)),5));
  switch(th.name){
-  case"Flat":each(16,k=>g.fillStyle(th.fill).fillRect(k+3,y-6,Math.max(0,fit(k+3,8)),6));break;
   case"Sunset Concrete":each(150,k=>{g.fillStyle(0x6b5a70).fillRect(k,y+12,fit(k,30),Math.min(12,d));g.lineStyle(2,0x120c24).lineBetween(k+4,y+16,k+fit(k,26),y+16)},40);break;
   case"Neon Cyber Grid":{const p=save.opt.calm?.85:.7+.3*Math.sin(time*4);each(64,(k,i)=>{g.lineStyle(2,i%2?th.acc:th.edge,p).lineBetween(k+8,y+5,k+8,y+d*.45).lineBetween(k+8,y+d*.45,k+fit(k,34),y+d*.7)});break}
   case"Industrial Foundry":each(52,k=>{g.lineStyle(3,0x22262e).lineBetween(k,y+9,k+fit(k,50),y+d-3).lineBetween(k,y+d-3,k+fit(k,50),y+9);g.fillStyle(th.acc).fillCircle(k+3,y+10,2)});each(20,k=>g.fillStyle(0x15121a).fillRect(k,y,fit(k,10),5));break;
@@ -553,7 +553,7 @@ function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o
  backdrop(g,th,cam);
  for(const p of plats)surface(g,th,p.x,G+p.dy,p.w-(p.c?3:0),p.c?22:120,p.c===3?3:p.c?p.c:0,cam,p.c?shiver(p):0);
  for(const[a,b,y1,y2,raised]of L.s){if(b<cam-40||a>cam+W+40||decks.some(k=>k.down&&k.d[0]===a&&k.d[2]===y1))continue;
-  if(y1===y2){if(raised&&!FLAT){g.fillStyle(th.near,.55);for(const x of[a+6,b-14])g.fillRect(x,y1+20,8,G-y1-20)}surface(g,th,a,y1,b-a,TH,0,cam);continue}
+  if(y1===y2){if(false){g.fillStyle(th.near,.55);for(const x of[a+6,b-14])g.fillRect(x,y1+20,8,G-y1-20)}surface(g,th,a,y1,b-a,TH,0,cam);continue}
   const n=Math.max(3,Math.round((b-a)/22)),w=(b-a)/n;g.lineStyle(3,th.acc,.6).lineBetween(a,y1+22,b,y2+22);
   for(let i=0;i<n;i++){const y=y1+(y2-y1)*(i+1)/n;g.fillStyle(th.fill).fillRect(a+i*w,y,w+1,TH);g.fillStyle(th.edge).fillRect(a+i*w,y,w+1,4)}}
  for(const b of B)surface(g,th,b.a,b.top+b.dy,b.b-b.a,b.bot-b.top,b.f&&!b.fake?1:0,cam,b.f?shiver(b):0);
@@ -570,9 +570,9 @@ function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o
    if(t.camo&&!on){g.fillStyle(mix(th.fill,th.edge,.55)).fillRect(x-18,G,36,4);g.lineStyle(1,th.acc,.8).lineBetween(x-18,G,x-18,G+6).lineBetween(x+18,G,x+18,G+6)}else g.fillStyle(0x8a5a6a).fillRect(x-18,G-3,36,3);
    if(t.bait&&!on){const y=G-24+Math.sin(time*5)*4;g.fillStyle(0xffd23f).fillCircle(x,y,9);g.lineStyle(2,0xfff1e6).strokeCircle(x,y,5)}}
   switch(t.type){
-   case"wall":{const y=t.bait-40,lit=on&&t.t<.45;if(FLAT&&!on)break;g.fillStyle(th.fill,.85).fillRect(x,t.bait-112,26,112);g.fillStyle(th.edge).fillRect(x-3,t.bait-116,32,6);
+   case"wall":{const y=t.bait-40,lit=on&&t.t<.45;if(!on)break;g.fillStyle(th.fill,.85).fillRect(x,t.bait-112,26,112);g.fillStyle(th.edge).fillRect(x-3,t.bait-116,32,6);
     g.fillStyle(0x0b0718).fillRect(x,y-22,5,40);if(lit){g.fillStyle(RED,blink?1:.5).fillRect(x-2,t.lane-6,8,12);g.lineStyle(2,RED,.7).lineBetween(x-70,t.lane,x,t.lane)}if(h){if(t.camo=="spear"){g.fillStyle(0xfff1e6).fillRect(h.x,h.y-3,48,6).fillTriangle(h.x,h.y-9,h.x,h.y+9,h.x-16,h.y)}else saw(h.x,h.y,t.t*14,14)}break}
-   case"sblock":if(h){const[a,y,w,d]=h;g.fillStyle(0x8b0000).fillRect(a,y,w,d);g.fillStyle(RED);for(let i=0;i<4;i++)g.fillTriangle(a+i*10,y+d,a+i*10+10,y+d,a+i*10+5,y+d+12)}break;
+   case"sblock":if(h){const[a,y,w,d]=h;g.fillStyle(th.fill).fillRect(a,y,w,d);g.fillStyle(RED);for(let i=0;i<4;i++)g.fillTriangle(a+i*10,y+d,a+i*10+10,y+d,a+i*10+5,y+d+12)}break;
    case"star":g.lineStyle(9,RED).lineBetween(x-11,h.y-11,x+11,h.y+11).lineBetween(x-11,h.y+11,x+11,h.y-11);break;
    case"teeth":{const[w,y,d]=t.bait;g.fillStyle(RED);for(let a=0;a<w;a+=20)g.fillTriangle(x+a,y,x+a+20,y,x+a+10,y+14*d);break}
    case"thorn":{const p=(clock+x%3)%2.4;g.fillStyle(FLAT?0xffd23f:0xc2185b);tri(x,G,5,12,p<1.1?14:p>1.9&&blink?9:4);break}
