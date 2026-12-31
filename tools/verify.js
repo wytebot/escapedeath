@@ -10,8 +10,8 @@ const ctx=require('./harness')(`
   const t=tiers[l.tier]??={levels:0,spd:l.spd,minChunks:99,maxChunks:0,checkpoints:0,traps:0};t.levels++;t.traps+=l.t.length;t.checkpoints+=l.c.length;
   if(l.order){t.minChunks=Math.min(t.minChunks,l.order.length);t.maxChunks=Math.max(t.maxChunks,l.order.length)}
   if(!l.c.length)fail('no checkpoints')});
- const layouts=new Set(LEVELS.map(l=>JSON.stringify(l.s.filter(s=>s[4])))).size;
- LEVELS.forEach((l,i)=>{if(!l.s.some(s=>s[4]))bad.push(i+1+': no raised layer')});
+ const layouts=new Set(LEVELS.map(l=>JSON.stringify([l.s.filter(s=>s[4]),l.b]))).size;
+ LEVELS.forEach((l,i)=>{if(!l.s.some(s=>s[4])&&!l.b.length)bad.push(i+1+': no raised layer')});
  return{uniqueLayouts:layouts,wallBlades:LEVELS.reduce((n,l)=>n+l.t.filter(t=>t[0]=='wall').length,0),levels:LEVELS.length,uniqueNames:names.size,failures:bad.length,first:bad.slice(0,15),tiers}})();`);
 console.log(JSON.stringify(ctx.report,null,1));
 process.exit(ctx.report.failures||ctx.report.levels!==500||ctx.report.uniqueNames!==500||ctx.report.uniqueLayouts!==500?1:0);

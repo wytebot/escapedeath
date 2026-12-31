@@ -1,5 +1,5 @@
 // Escape Death service worker: offline play after first visit.
-const VERSION = "escape-death-v1";
+const VERSION = "escape-death-v3";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./assets/bg-music.mp3", "./assets/click.mp3", "./assets/death-pop.mp3",

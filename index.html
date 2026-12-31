@@ -103,6 +103,20 @@ LEVELS.forEach((l,i)=>{const mine=[];l.tier=1;l.spd=.85;l.s??=[];l.q??=[];l.b??=
 // Raised decks joined by stairs. Stairs start 50px up: jump on to climb, or keep walking to pass underneath.
 // Every level gets its own seeded sequence of heights, lengths and breaks. l.s entries: [x1,x2,y1,y2,1]
 const LOW=G-50,MID=G-160,HIGH=G-255;
+// block patterns [dx,width,top above ground,thickness]; thickness 0 = solid down to the floor
+const FLAT=true,TH=36;
+const PATTERNS=[null,
+ [[0,130,130,50],[180,130,185,50],[360,130,240,50]], // stairway
+ [[0,90,130,50],[150,90,245,65],[300,90,130,50],[450,90,245,65]], // checker
+ [[0,60,50,0],[60,60,100,0],[120,90,150,0],[210,60,100,0],[270,60,50,0]], // pyramid
+ [[0,60,60,0],[60,90,130,0],[310,90,130,0],[400,60,60,0]], // castle
+ [[0,240,135,55],[170,240,250,55],[470,200,135,55]]]; // offset shelves
+function stamp(l,n,a,b){const P=PATTERNS[n%PATTERNS.length];if(!P)return 0;
+ const W0=Math.max(...P.map(p=>p[0]+p[1]));let count=0;
+ for(let x=a;x+W0<=b;){const u=x-90,v=x+W0+90,hit=(c,d)=>d>u&&c<v;
+  if(l.t.some(t=>hit(...footprint(t)))||l.c.some(c=>hit(c,c+4))||!l.p.some(([px,w,c])=>!c&&u>=px&&v<=px+w)){x+=40;continue}
+  for(const[dx,w,h,th]of P)l.b.push([x+dx,x+dx+w,G-h,th?G-h+th:G,0]);count++;x+=W0+220}
+ return count}
 const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
 // stretches of solid ground where a raised route cannot trap or block anyone
 function openSpans(l){const no=[[0,500],[l.end-200,1e9]];
@@ -147,8 +161,8 @@ function ambush(l,R,decks){const n=l.tier;
   if(walls<Math.ceil(n/2)&&!l.s.some(([a,b,,,r])=>!r&&x>a-200&&x<b+200)){l.t.push(["wall",x,G]);walls++}
   else if(blocks<n){l.t.push(["block",x]);blocks++}}}
 function addLayers(l,n,opening){const R=rng(n*104729+7);let decks=[];
- if(opening)decks=raise(l,R,opening[0],opening[1]);
- for(const[a,b]of openSpans(l)){const from=a+(R()*90|0);if(b-from>=420)decks.push(...raise(l,R,from,b))}
+ const spans=openSpans(l);if(opening)spans.unshift(opening);
+ for(const[a,b]of spans){const from=a+(R()*90|0);if(b-from>=420&&!stamp(l,n,from,b))decks.push(...raise(l,R,from,b))}
  ambush(l,R,decks)}
 LEVELS.forEach((l,i)=>addLayers(l,i));
 // Hidden false-floor plates: split selected safe ground platforms into real weak sections.
@@ -158,7 +172,7 @@ function addFalseFloors(l,n){const R=rng(0x51f15e+n*7919),out=[];let count=0;
   if(c||w<520||R()>.58){out.push([x,w,c]);continue}
   const spotW=64+(R()*48|0),spotX=x+170+(R()*Math.max(1,w-spotW-340)|0);
   // Keep false floors away from existing traps, checkpoints and route transitions.
-  if(l.t.some(t=>Math.abs(t[1]-spotX)<125)||l.c.some(q=>Math.abs(q-spotX)<130)){out.push([x,w,c]);continue}
+  if(l.b.some(([a,b,,bot])=>bot===G&&spotX<b+60&&spotX+spotW>a-60)||l.t.some(t=>Math.abs(t[1]-spotX)<125)||l.c.some(q=>Math.abs(q-spotX)<130)){out.push([x,w,c]);continue}
   const left=spotX-x,right=x+w-(spotX+spotW);
   if(left<100||right<100){out.push([x,w,c]);continue}
   out.push([x,left,0],[spotX,spotW,3],[spotX+spotW,right,0]);count++;
@@ -219,6 +233,12 @@ function makeCampaignLevel(n){
  l.p.push([x,500]);l.end=x+150;
  fixCheckpoints(l);addLayers(l,n,[320,1400]);return l}
 for(let n=6;n<500;n++)LEVELS.push(makeCampaignLevel(n));
+// traps hidden inside blocks: blades or spears from a face, spiked blocks from an underside
+function addHidden(l,n){const R=rng(0xbeef+n*31);let walls=0,drops=0;
+ for(const[a,b,top,bot]of l.b){
+  if(bot===G&&walls<l.tier+1&&!l.b.some(o=>o[3]===G&&o[1]>a-200&&o[0]<a)&&!l.c.some(c=>c>a-390&&c<a+40)){l.t.push(["wall",a,G,R()<.5?"spear":"blade"]);walls++}
+  else if(bot<G&&drops<l.tier+1&&R()<.6&&!l.c.some(c=>c>a-120&&c<b+60)){l.t.push(["sblock",a+(b-a)/2-20,bot]);drops++}}}
+LEVELS.forEach(addHidden);
 const MOVES=[["tp","Teleport","Q",3],["sup","Super jump","E",3],["fly","Flight","F",8],["dash","Dash","G",2],["freeze","Time freeze","T",10],["hook","Grapple","H",1],["glow","Glow","Y",12]];
 const DEATHS=["The floor had other plans.","That block wasn’t decoration.","Gravity wins again.","Your timing was almost legal.","That platform was on a break."];
 const CPS=["Your checkpoint believes in you. Barely.","Take a breath. The ceiling is suspicious.","You survived the easy part."];
@@ -324,7 +344,11 @@ function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpY=G;cpN
  skipLoad=begin;setTimeout(()=>{if(skipLoad===begin)$("menu").onclick=begin},250);loadT=setTimeout(begin,ms)}
 function respawn(){P={x:cp,y:cpY??G,vx:0,vy:0,ground:true,jumps:0,slide:0,dash:0,fly:0,glide:0,safe:.6,face:1,step:0};
  plats=L.p.map(([x,w,c])=>({x,w,c,t:null,dy:0}));B=L.b.map(([a,b,top,bot,f])=>({a,b,top,bot,f,t:null,dy:0}));
- traps=L.t.map(([type,x,bait,camo])=>({type,x,bait,camo,t:null,real:Math.random()<.6,h:0,off:0,dir:1,wait:0,d:.35+Math.random()*.3}));clock=0;trail=[]}
+ traps=L.t.map(([type,x,bait,camo])=>({type,x,bait,camo,t:null,real:Math.random()<.6,h:0,off:0,dir:1,wait:0,d:.35+Math.random()*.3}));
+ // which decks and floating blocks are fake changes every attempt
+ decks=L.s.filter(d=>d[4]&&d[2]===d[3]).map(d=>({d,armed:Math.random()<.4,t:null,down:false}));
+ for(const b of B)if(b.bot<G&&Math.random()<.3)b.f=b.fake=1;clock=0;trail=[]}
+let decks=[];
 function say(t){msg=t;msgT=2.5}
 const dead=()=>menu("You died",DEATHS[save.deaths%DEATHS.length],[["Retry checkpoint",retry],["Watch replay",replay],["Restart level",()=>start(level)],["Tutorial & controls",how],["Main menu",home]],{retry:1});
 function die(){save.deaths++;store();laugh();if(save.opt.shake)S.cameras.main.shake(200,.012);dead()}
@@ -344,12 +368,13 @@ function hazard(t){const x=t.x,on=t.t!==null;
   case"thorn":return(clock+x%3)%2.4<1.1?[x,G-14,60,14]:null;
   case"maybe":return t.real?[x,G-14,60,14]:null;
   case"wave":return waveAt(x).s>.35?[x,G-14,60,14]:null;
-  case"spear":{const d=on?t.t-.35:-1;return d<0||d>.8?null:[x+100,G-70,14,70]}
-  case"dart":case"sdart":{const d=on?(t.t-.35)*L.spd:-1;return d<0||d>2?null:{x:x+420-420*d,y:t.lane??G-55,r:18}}
+  case"spear":{const d=on?t.t-.35:-1;return d<0||d>.8||!t.real?null:[x+100,G-70,14,70]}
+  case"dart":case"sdart":{const d=on?(t.t-.35)*L.spd:-1;return d<0||d>2||!t.real?null:{x:x+420-420*d,y:t.lane??G-55,r:18}}
   case"drop":case"coin":return on&&(t.real||t.t<t.d)?[x+150,fallY(t),60,60]:null;
   case"wall":{const d=on&&t.real?(t.t-.45)*L.spd:-1;return d<0||d>1.5?null:{x:x-420*d,y:t.lane,r:14}}
   case"block":case"smart":return[x,on?fallY(t):G-260,60,60];
   case"hang":return[x,G-120,40,75];
+  case"sblock":{const d=on&&t.real?t.t-.45:-1;return d<0||d>.9?null:[x,Math.min(G-34,t.bait+d*600),40,34]}
   case"ceil":{const d=on?t.t-.45:-1;return d<0||d>.7?null:[x,G-150,50,105]}
   case"popup":{const d=on?t.t-.6:-1;return d<0||d>1.2?null:[x,G-18,60,18]}
   case"laser":return[x,G-330,14,285];
@@ -365,6 +390,7 @@ function think(t,dt,tdt){const x=t.x,fire=()=>{t.t=0;tone(900,.08,"square",.06)}
   else if(t.type=="blade"){if(x-P.x<450)t.t=0}
   else if(t.type=="sblade"){if(x-P.x<450)fire()}
   else if(t.type=="wall"){if(x-P.x>200&&x-P.x<330&&P.y<=t.bait+2&&P.y>t.bait-110){t.lane=t.bait-(Math.random()<.5?55:24);fire()}}
+  else if(t.type=="sblock"){if(P.x>x-110&&P.x<x+40&&P.y>t.bait)fire()}
   else if(t.type=="ceil"){if(P.x>x-130&&P.x<x+50)fire()}
   else if(t.type=="coin"){if(Math.abs(P.x-x)<22&&P.y>G-100&&P.y-(P.slide?32:70)<G-80)fire()}
   else if(t.type=="sdart"){if(Math.abs(P.x-x)<20){t.lane=P.y<G-20?G-115:G-55;fire()}}
@@ -392,7 +418,7 @@ function collide(t,ox,oy){const h=hazard(t),ph=P.slide?32:70;if(!touches(h,P.x,P
  else P.x=ox<a+w/2?a-10:b+10}
 // is there room to stand (70px) here?
 function headroom(x,y){return!B.some(b=>!b.dy&&x+9>b.a&&x-9<b.b&&y>b.top&&y-70<b.bot&&y-32>=b.bot-1)
- &&!L.s.some(([a,b,y1,y2])=>y1===y2&&x>=a&&x<=b&&y1+20>y-70&&y1+20<=y-31)
+ &&!L.s.some(([a,b,y1,y2])=>y1===y2&&x>=a&&x<=b&&y1+TH>y-70&&y1+TH<=y-31)
  &&!traps.some(t=>t.type=="hang"&&touches(hazard(t),x,y,70))}
 // how each hazard kills: burst (heavy or bladed), stab (sharp points), burn (energy and flame)
 // every death: balloon burst, then the laugh. Two reused players, so phones can unlock them on the first tap.
@@ -400,7 +426,7 @@ const popSnd=new Audio("assets/death-pop.mp3"),laughSnd=new Audio("assets/death-
 popSnd.onended=()=>{if(!document.hidden&&save.opt.sfx)laughSnd.play().catch(()=>{})};
 function stopDeathSound(){for(const a of[popSnd,laughSnd])try{a.pause();a.currentTime=0}catch(e){}}
 function laugh(){if(!save.opt.sfx||sfxLevel()<=0)return;try{stopDeathSound();popSnd.volume=laughSnd.volume=Math.min(1,.9*sfxLevel());popSnd.play().catch(()=>{})}catch(e){}}
-const KIND={block:"burst",drop:"burst",crush:"burst",blade:"burst",dart:"burst",pend:"burst",spike:"stab",spike2:"stab",thorn:"stab",maybe:"stab",teeth:"stab",spear:"stab",star:"stab",laser:"burn",fire:"burn",zap:"burn",wave:"stab",ceil:"stab",popup:"stab",smart:"burst",coin:"burst",sdart:"burst",sblade:"burst",slaser:"burn",wall:"stab"};
+const KIND={sblock:"stab",block:"burst",drop:"burst",crush:"burst",blade:"burst",dart:"burst",pend:"burst",spike:"stab",spike2:"stab",thorn:"stab",maybe:"stab",teeth:"stab",spear:"stab",star:"stab",laser:"burn",fire:"burn",zap:"burn",wave:"stab",ceil:"stab",popup:"stab",smart:"burst",coin:"burst",sdart:"burst",sblade:"burst",slaser:"burn",wall:"stab"};
 function kill(kind,h){const x=P.x,y=P.y,mid=y-(P.slide?18:38),clamp=Phaser.Math.Clamp;
  const d={kind,t:0,bits:[],px:x,py:mid};P.dead=d;P.hook=0;P.vx=0;
  if(h){d.px=Array.isArray(h)?clamp(x,h[0],h[0]+h[2]):h.x;d.py=Array.isArray(h)?clamp(mid,h[1],h[1]+h[3]):h.y}
@@ -447,9 +473,10 @@ function step(dt){if(P.dead)return animate(dt);const tap=k=>tapped[k];
  const was=P.ground;P.ground=false;
  for(const p of plats){if(p.t!==null){p.t+=dt;if(p.t>(p.c==2?.25:p.c==3?.16:.5))p.dy+=600*dt}
   if(!p.dy&&P.vy>=0&&oy<=G&&P.y>=G&&P.x+8>p.x&&P.x-8<p.x+p.w){P.y=G;P.vy=0;P.ground=true;P.jumps=0;P.glide=0;if(p.c&&p.t===null)p.t=0}}
- for(const[a,b,y1,y2]of L.s){if(P.x<a||P.x>b)continue;const sy=y1+(y2-y1)*(P.x-a)/(b-a),ph=P.slide?32:70;
-  if(P.vy>=0&&oy<=sy+20&&P.y>=sy-(was?20:0)){P.y=sy;P.vy=0;P.ground=true;P.jumps=0;P.glide=0}
-  else if(y1===y2&&P.vy<0&&oy-ph>=sy+20&&P.y-ph<sy+20){P.y=sy+20+ph;P.vy=0}}
+ for(const k of decks)if(k.t!==null&&!k.down&&(k.t+=dt)>.3){k.down=true;tone(160,.3,"sawtooth",.06,60)}
+ for(const q of L.s){const[a,b,y1,y2]=q,k=decks.find(k=>k.d===q);if(P.x<a||P.x>b||k?.down)continue;const sy=y1+(y2-y1)*(P.x-a)/(b-a),ph=P.slide?32:70;
+  if(P.vy>=0&&oy<=sy+20&&P.y>=sy-(was?20:0)){P.y=sy;P.vy=0;P.ground=true;P.jumps=0;P.glide=0;if(k?.armed&&k.t===null)k.t=0}
+  else if(y1===y2&&P.vy<0&&oy-ph>=sy+TH&&P.y-ph<sy+TH){P.y=sy+TH+ph;P.vy=0}}
  for(const b of B){if(b.t!==null){b.t+=dt;if(b.t>.35)b.dy+=700*dt}if(b.dy)continue;const ph=P.slide?32:70;
   if(P.x+9<=b.a||P.x-9>=b.b||P.y<b.top||P.y-ph>=b.bot)continue;
   P.hook=0;
@@ -464,6 +491,7 @@ function step(dt){if(P.dead)return animate(dt);const tap=k=>tapped[k];
   const h=hazard(t);if(!P.safe&&!P.glow&&touches(h,P.x,P.y,P.slide?32:70)){return kill(KIND[t.type],h)}}
  time+=dt;trail.push({...P});if(trail.length>60)trail.shift();
  if(P.y>500)return die();
+ if(P.y>=G-12&&!P.safe&&!P.glow)for(const[a,b]of fallen())if(P.x>a&&P.x<b)return kill("stab",[a,G-14,b-a,14]);
  if(L.c[cpN]!==undefined&&P.x>=L.c[cpN]&&P.ground){cp=L.c[cpN];cpY=G;say(CPS[cpN%CPS.length]);cpN++;tone(660,.25,"triangle",.1,1320)}
  if(P.x>=L.end){save.open=Math.max(save.open,Math.min(level+1,LEVELS.length-1));const t=+time.toFixed(1);save.times[level]=Math.min(t,save.times[level]||t);store();tone(520,.6,"triangle",.1,1560);
   menu("Level complete",`Time ${t}s. Best ${save.times[level]}s. Deaths ${save.deaths-deathsAt}. Checkpoints ${cpN}/${L.c.length}. You found the way out without finding the floor.`,[level<LEVELS.length-1?["Next level",()=>start(level+1)]:["Levels",home],["Replay",()=>start(level)]],{esc:home})}}
@@ -479,9 +507,10 @@ const THEMES=[
  {name:"Toxic Sewers",sky:[0x0c1a12,0x5f8f3a],body:"crescent",line:"pipes",far:0x2f4f2c,near:0x1c3220,fill:0x1d2622,weak:0x34401c,edge:0x6dff5a,acc:0x55705f},
  {name:"Volcanic Basalt",sky:[0x1c0710,0xc2402a],body:"eclipse",line:"mountains",far:0x5a1f28,near:0x341219,fill:0x1a1216,weak:0x452018,edge:0xff7a1a,acc:0xffc23d},
  {name:"Void Citadel",sky:[0x05030f,0x8a72c8],body:"planet",line:"monoliths",far:0x231a4a,near:0x150f30,fill:0x0d0a1d,weak:0x33204a,edge:0xf2c14e,acc:0xfff1e6}];
-const themeFor=i=>THEMES[Math.floor(i/5)%THEMES.length];
+const FLATLOOK={name:"Flat",fill:0x8b0000,weak:0x8b0000,edge:0x8b0000,near:0x8b0000,acc:0x6e0000};
+const themeFor=i=>FLAT?FLATLOOK:THEMES[Math.floor(i/5)%THEMES.length];
 const mix=(a,b,k)=>[16,8,0].reduce((o,s)=>o|Math.round((a>>s&255)*(1-k)+(b>>s&255)*k)<<s,0);
-function backdrop(g,th,cam){const v=(level%5)*.05,hi=mix(th.sky[0],th.sky[1],v),lo=mix(th.sky[1],th.sky[0],v/2);g.fillGradientStyle(hi,hi,lo,lo,1).fillRect(cam,0,W,450);
+function backdrop(g,th,cam){if(FLAT){g.fillStyle(0xae78ae).fillRect(cam,0,W,450);return}const v=(level%5)*.05,hi=mix(th.sky[0],th.sky[1],v),lo=mix(th.sky[1],th.sky[0],v/2);g.fillGradientStyle(hi,hi,lo,lo,1).fillRect(cam,0,W,450);
  const cx=cam+W-180,cy=140,calm=save.opt.calm,n=calm?0:performance.now()/1000;
  if(th.body=="sun")g.fillStyle(0xffd9a0).fillCircle(cx,cy,45);
  else if(th.body=="gridsun"){g.fillStyle(0xff3df0,.85).fillCircle(cx,cy,55);g.fillStyle(hi);for(let i=0;i<6;i++)g.fillRect(cx-58,cy+i*10,116,2+i*.8)}
@@ -505,6 +534,7 @@ function surface(g,th,x,y,w,h,weak,cam,shake=0){
  g.fillStyle(weak?th.weak:th.fill).fillRect(a+shake,y,b-a,h);
  const each=(gap,fn,off=0)=>{for(let k=x0+off+Math.max(0,Math.ceil((a-x0-off)/gap))*gap;k<b;k+=gap)fn(k+shake,Math.round((k-x0)/gap))},d=Math.min(h,110),fit=(k,n)=>Math.min(n,b+shake-k);
  switch(th.name){
+  case"Flat":each(16,k=>g.fillStyle(th.fill).fillRect(k+3,y-6,Math.max(0,fit(k+3,8)),6));break;
   case"Sunset Concrete":each(150,k=>{g.fillStyle(0x6b5a70).fillRect(k,y+12,fit(k,30),Math.min(12,d));g.lineStyle(2,0x120c24).lineBetween(k+4,y+16,k+fit(k,26),y+16)},40);break;
   case"Neon Cyber Grid":{const p=save.opt.calm?.85:.7+.3*Math.sin(time*4);each(64,(k,i)=>{g.lineStyle(2,i%2?th.acc:th.edge,p).lineBetween(k+8,y+5,k+8,y+d*.45).lineBetween(k+8,y+d*.45,k+fit(k,34),y+d*.7)});break}
   case"Industrial Foundry":each(52,k=>{g.lineStyle(3,0x22262e).lineBetween(k,y+9,k+fit(k,50),y+d-3).lineBetween(k,y+d-3,k+fit(k,50),y+9);g.fillStyle(th.acc).fillCircle(k+3,y+10,2)});each(20,k=>g.fillStyle(0x15121a).fillRect(k,y,fit(k,10),5));break;
@@ -518,17 +548,19 @@ function surface(g,th,x,y,w,h,weak,cam,shake=0){
  if(weak){g.lineStyle(2,0xfff1e6,.85);each(28,k=>g.lineBetween(k+4,y+2,k+14,y+11).lineBetween(k+14,y+11,k+8,y+20),2);
   if(weak==2)each(28,k=>g.lineBetween(k+14,y+11,k+26,y+6).lineBetween(k+8,y+20,k+18,y+28),2)}}
 
+const fallen=()=>[...decks.filter(k=>k.down).map(k=>k.d),...B.filter(b=>b.fake&&b.dy).map(b=>[b.a,b.b])];
 function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o.t!==null&&!o.dy&&!save.opt.calm?Math.sin(time*80)*2:0;
  backdrop(g,th,cam);
  for(const p of plats)surface(g,th,p.x,G+p.dy,p.w-(p.c?3:0),p.c?22:120,p.c===3?3:p.c?p.c:0,cam,p.c?shiver(p):0);
- for(const[a,b,y1,y2,raised]of L.s){if(b<cam-40||a>cam+W+40)continue;
-  if(y1===y2){if(raised){g.fillStyle(th.near,.55);for(const x of[a+6,b-14])g.fillRect(x,y1+20,8,G-y1-20)}surface(g,th,a,y1,b-a,20,0,cam);continue}
+ for(const[a,b,y1,y2,raised]of L.s){if(b<cam-40||a>cam+W+40||decks.some(k=>k.down&&k.d[0]===a&&k.d[2]===y1))continue;
+  if(y1===y2){if(raised&&!FLAT){g.fillStyle(th.near,.55);for(const x of[a+6,b-14])g.fillRect(x,y1+20,8,G-y1-20)}surface(g,th,a,y1,b-a,TH,0,cam);continue}
   const n=Math.max(3,Math.round((b-a)/22)),w=(b-a)/n;g.lineStyle(3,th.acc,.6).lineBetween(a,y1+22,b,y2+22);
-  for(let i=0;i<n;i++){const y=y1+(y2-y1)*(i+1)/n;g.fillStyle(th.fill).fillRect(a+i*w,y,w+1,15);g.fillStyle(th.edge).fillRect(a+i*w,y,w+1,4)}}
- for(const b of B)surface(g,th,b.a,b.top+b.dy,b.b-b.a,b.bot-b.top,b.f?1:0,cam,b.f?shiver(b):0);
+  for(let i=0;i<n;i++){const y=y1+(y2-y1)*(i+1)/n;g.fillStyle(th.fill).fillRect(a+i*w,y,w+1,TH);g.fillStyle(th.edge).fillRect(a+i*w,y,w+1,4)}}
+ for(const b of B)surface(g,th,b.a,b.top+b.dy,b.b-b.a,b.bot-b.top,b.f&&!b.fake?1:0,cam,b.f?shiver(b):0);
  for(const x of L.q){g.fillStyle(0x6b4a8f).fillRect(x-10,G-140,20,140);g.lineStyle(3,0xffc073);for(let y=G-130;y<G;y+=18)g.lineBetween(x-10,y,x+10,y)}
- const RED=0xff2e63,blink=Math.sin(time*40)>0;
+ const RED=FLAT?0xffd23f:0xff2e63,blink=Math.sin(time*40)>0;
  const tri=(x,y,n,w,up)=>{for(let i=0;i<n;i++)g.fillTriangle(x+i*w,y,x+i*w+w,y,x+i*w+w/2,y-up)};
+ g.fillStyle(RED);for(const[a,b]of fallen())tri(a,G,Math.floor((b-a)/14),14,14);
  const saw=(x,y,spin,size=20)=>{g.lineStyle(size/4,RED).strokeCircle(x,y,size);for(let a=0;a<8;a++){const r=a*.785-spin;g.lineBetween(x,y,x+size*1.4*Math.cos(r),y+size*1.4*Math.sin(r))}};
  const crate=(h,warn)=>{const s=warn?Math.sin(time*90)*4:0;g.fillStyle(0x120c24).fillRect(h[0]+s,h[1],h[2],h[3]);g.lineStyle(warn?5:3,RED).strokeRect(h[0]+s,h[1],h[2],h[3])};
  for(const t of traps){const h=hazard(t),x=t.x,on=t.t!==null,warn=on&&t.t<(FALLERS.has(t.type)?t.d:.35);
@@ -538,13 +570,14 @@ function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o
    if(t.camo&&!on){g.fillStyle(mix(th.fill,th.edge,.55)).fillRect(x-18,G,36,4);g.lineStyle(1,th.acc,.8).lineBetween(x-18,G,x-18,G+6).lineBetween(x+18,G,x+18,G+6)}else g.fillStyle(0x8a5a6a).fillRect(x-18,G-3,36,3);
    if(t.bait&&!on){const y=G-24+Math.sin(time*5)*4;g.fillStyle(0xffd23f).fillCircle(x,y,9);g.lineStyle(2,0xfff1e6).strokeCircle(x,y,5)}}
   switch(t.type){
-   case"wall":{const y=t.bait-40,lit=on&&t.t<.45;g.fillStyle(th.fill,.85).fillRect(x,t.bait-112,26,112);g.fillStyle(th.edge).fillRect(x-3,t.bait-116,32,6);
-    g.fillStyle(0x0b0718).fillRect(x,y-22,5,40);if(lit){g.fillStyle(RED,blink?1:.5).fillRect(x-2,t.lane-6,8,12);g.lineStyle(2,RED,.7).lineBetween(x-70,t.lane,x,t.lane)}if(h)saw(h.x,h.y,t.t*14,14);break}
+   case"wall":{const y=t.bait-40,lit=on&&t.t<.45;if(FLAT&&!on)break;g.fillStyle(th.fill,.85).fillRect(x,t.bait-112,26,112);g.fillStyle(th.edge).fillRect(x-3,t.bait-116,32,6);
+    g.fillStyle(0x0b0718).fillRect(x,y-22,5,40);if(lit){g.fillStyle(RED,blink?1:.5).fillRect(x-2,t.lane-6,8,12);g.lineStyle(2,RED,.7).lineBetween(x-70,t.lane,x,t.lane)}if(h){if(t.camo=="spear"){g.fillStyle(0xfff1e6).fillRect(h.x,h.y-3,48,6).fillTriangle(h.x,h.y-9,h.x,h.y+9,h.x-16,h.y)}else saw(h.x,h.y,t.t*14,14)}break}
+   case"sblock":if(h){const[a,y,w,d]=h;g.fillStyle(0x8b0000).fillRect(a,y,w,d);g.fillStyle(RED);for(let i=0;i<4;i++)g.fillTriangle(a+i*10,y+d,a+i*10+10,y+d,a+i*10+5,y+d+12)}break;
    case"star":g.lineStyle(9,RED).lineBetween(x-11,h.y-11,x+11,h.y+11).lineBetween(x-11,h.y+11,x+11,h.y-11);break;
    case"teeth":{const[w,y,d]=t.bait;g.fillStyle(RED);for(let a=0;a<w;a+=20)g.fillTriangle(x+a,y,x+a+20,y,x+a+10,y+14*d);break}
-   case"thorn":{const p=(clock+x%3)%2.4;g.fillStyle(0xc2185b);tri(x,G,5,12,p<1.1?14:p>1.9&&blink?9:4);break}
-   case"maybe":g.fillStyle(0xc2185b);tri(x,G,5,12,14);break;
-   case"wave":{const{s,rising}=waveAt(x);g.fillStyle(s>.35?RED:0xc2185b);tri(x,G,5,12,s>.35?14:rising&&s>-.45?8:3);break}
+   case"thorn":{const p=(clock+x%3)%2.4;g.fillStyle(FLAT?0xffd23f:0xc2185b);tri(x,G,5,12,p<1.1?14:p>1.9&&blink?9:4);break}
+   case"maybe":g.fillStyle(FLAT?0xffd23f:0xc2185b);tri(x,G,5,12,14);break;
+   case"wave":{const{s,rising}=waveAt(x);g.fillStyle(s>.35?RED:FLAT?0xc9a000:0xc2185b);tri(x,G,5,12,s>.35?14:rising&&s>-.45?8:3);break}
    case"spear":if(h){g.fillStyle(0xfff1e6).fillRect(h[0]+4,G-56,6,56);g.fillTriangle(h[0],G-54,h[0]+14,G-54,h[0]+7,G-72)}else if(warn){g.fillStyle(0xfff1e6).fillTriangle(x+100,G,x+114,G,x+107,G-10);if(blink)g.lineStyle(2,RED).strokeRect(x+100,G-70,14,70)}break;
    case"sdart":g.fillStyle(0x8a5a6a).fillRect(x-2,G-24,4,24);
    case"dart":{const y=t.lane??G-55;if(warn&&blink)g.lineStyle(2,RED).lineBetween(x-60,y,x+420,y);if(h){g.lineStyle(5,0xfff1e6).strokeCircle(h.x,h.y,14);g.lineBetween(h.x-20,h.y,h.x+20,h.y)}break}
@@ -582,7 +615,7 @@ function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o
   ln(5,-48,air?22:-m*16,air?-64:-32,6);ln(5,-48,air?-14:m*16,air?-54:-32,6);head(9,-62)}
  if(!D){const w=save.opt.calm?0:Math.sin(time*14+P.step)*5,ny=P.slide?-28:-52,nx=P.slide?x-18*f:x+6*f;g.lineStyle(5,0xff2e63).lineBetween(nx,y+ny,nx-18*f,y+ny+w).lineBetween(nx-18*f,y+ny+w,nx-34*f,y+ny-w)}
  if(D&&D.kind=="stab"){const cx=X(0,P.slide?-18:-38),cy=Y(P.slide?-18:-38),an=Math.atan2(cy-D.py,cx-D.px||.1),ux=Math.cos(an),uy=Math.sin(an),tx=cx+ux*20,ty=cy+uy*20;
-  g.fillStyle(0xfff1e6).fillTriangle(cx-ux*24-uy*5,cy-uy*24+ux*5,cx-ux*24+uy*5,cy-uy*24-ux*5,tx,ty);g.fillStyle(0xc2185b).fillCircle(cx,cy,6);
+  g.fillStyle(0xfff1e6).fillTriangle(cx-ux*24-uy*5,cy-uy*24+ux*5,cx-ux*24+uy*5,cy-uy*24-ux*5,tx,ty);g.fillStyle(FLAT?0xffd23f:0xc2185b).fillCircle(cx,cy,6);
   for(let i=0;i<7;i++){const q=(D.t*1.6+i/7)%1;g.fillCircle(tx+(i-3)*4*q,Math.min(G,ty+q*q*45),3*(1-q)+1)}}
  if(D&&D.kind=="burn")for(let i=0;i<14;i++){const q=(D.t*1.3+i/14)%1;g.fillStyle(i%2?0xffd23f:0xff8a4c,1-q).fillCircle(x+Math.sin(i*5)*16,y-10-q*75-(i%4)*8,4*(1-q)+1)}
  if(P.safe)g.lineStyle(3,0x35f2ff).strokeCircle(x,y-35,44);

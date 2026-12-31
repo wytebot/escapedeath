@@ -2,8 +2,8 @@
 // node tools/solve.js [firstIndex] [lastIndex]
 const ctx=require('./harness')(`
 ;kill=()=>{P.dead={}};die=()=>{P.dead={}};tone=say=()=>{};
-const snap=()=>structuredClone({P,cp,cpY,cpN,clock,time,plats,B,traps});
-const load=s=>({P,cp,cpY,cpN,clock,time,plats,B,traps}=structuredClone(s));
+const snap=()=>structuredClone({P,cp,cpY,cpN,clock,time,plats,B,traps,decks});
+const load=s=>({P,cp,cpY,cpN,clock,time,plats,B,traps,decks}=structuredClone(s));
 const ACT=[[1,0,0],[1,1,0],[1,0,1],[0,0,0],[0,1,0],[-1,0,0],[-1,1,0]];
 function solve(i,limit){level=i;L=LEVELS[i];cp=60;cpY=G;cpN=0;time=0;deathsAt=0;trail=[];respawn();
  const heap=[{s:snap(),x:P.x,n:0}],seen=new Set();let best=0,it=0;
