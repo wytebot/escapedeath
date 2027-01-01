@@ -77,7 +77,7 @@ H:[1500,[[0,1500]],[["teeth",330,[820,G,-1]],["star",540,G-240],["star",740,G-70
 function footprint([type,x,bait]){
  if(type=="teeth")return[x,x+bait[0]];
  const f={pend:[-252,252],star:[-15,15],spear:[-20,114],dart:[-20,440],sdart:[-20,440],drop:[-20,210],coin:[-20,210],blade:[-200,22],sblade:[-200,30],
-  zap:[0,90],fire:[0,30],laser:[0,14],slaser:[0,14],wall:[-380,30],hang:[0,40],ceil:[-20,70],smart:[-30,90]}[type]||[0,60];
+  pit:[0,60],sneak:[0,44],runner:[-80,40],zap:[0,90],fire:[0,30],laser:[0,14],slaser:[0,14],wall:[-380,30],hang:[0,40],ceil:[-20,70],smart:[-30,90]}[type]||[0,60];
  return[x+f[0],x+f[1]]}
 // True when [x, x+minW] is solid non-collapsing ground with nothing within checkPad of it.
 function isSafeSpot(l,x,minW,checkPad){const a=x-checkPad,b=x+minW+checkPad,hit=(u,v)=>v>a&&u<b;
@@ -239,6 +239,14 @@ function addHidden(l,n){const R=rng(0xbeef+n*31);let walls=0,drops=0;
   if(bot===G&&walls<l.tier+1&&!l.b.some(o=>o[3]===G&&o[1]>a-200&&o[0]<a)&&!l.c.some(c=>c>a-390&&c<a+40)){l.t.push(["wall",a,G,R()<.5?"spear":"blade"]);walls++}
   else if(bot<G&&drops<l.tier+1&&R()<.6&&!l.c.some(c=>c>a-120&&c<b+60)){l.t.push(["sblock",a+(b-a)/2-20,bot]);drops++}}}
 LEVELS.forEach(addHidden);
+// devil traps: nothing shows until you are almost on them. Every one can be jumped, or waited out until it resets.
+// t: [type, x, trigger distance]
+function addDevil(l,n){const R=rng(0xd3b1+n*97),mine=[];
+ // roomy spots first; crowded levels get a second, tighter pass so every level has some
+ for(const[pad,want]of[[70,99],[30,4],[0,3]]){if(mine.length>=want)break;
+  for(let x=360;x<l.end-220&&mine.length<want;x+=10){if(mine.some(m=>Math.abs(x-m)<(n<6?360:260))||l.c.some(c=>c>x-220&&c<x+100)||!isSafeSpot(l,x,60,pad))continue;
+   const k=R();l.t.push(k<.4?["pit",x,105]:k<.72?["sneak",x,100]:["runner",x,190]);mine.push(x)}}}
+LEVELS.forEach(addDevil);
 const MOVES=[["tp","Teleport","Q",3],["sup","Super jump","E",3],["fly","Flight","F",8],["dash","Dash","G",2],["freeze","Time freeze","T",10],["hook","Grapple","H",1],["glow","Glow","Y",12]];
 const DEATHS=["The floor had other plans.","That block wasn’t decoration.","Gravity wins again.","Your timing was almost legal.","That platform was on a break."];
 const CPS=["Your checkpoint believes in you. Barely.","Take a breath. The ceiling is suspicious.","You survived the easy part."];
@@ -286,7 +294,11 @@ MOVES.forEach((m,i)=>{KEYS["Key"+m[2]]=m[0];btn(m[0],m[1],"rpad")});
 btn("left","Move back","lpad",1);btn("right","Run forward","lpad",1);btn("slide","Slide","rpad",1);btn("jump","Jump","rpad",1);
 $("pause").innerHTML=svg('<path d="M8 5v14M16 5v14"/>');$("pause").onclick=()=>{click();run&&pause()};
 $("full").innerHTML=svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>');
-$("full").onclick=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement)return d.exitFullscreen().catch(()=>{});if(!el.requestFullscreen)return say("This browser has no full screen. Add the game to your home screen.");el.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{if(!d.fullscreenElement)say("Full screen is blocked here")})};
+function goFull(){const el=document.documentElement;if(document.fullscreenElement||!el.requestFullscreen)return;el.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{if(!document.fullscreenElement)say("Full screen is blocked here")})}
+function toggleFull(){if(document.fullscreenElement)return document.exitFullscreen().catch(()=>{});if(!document.documentElement.requestFullscreen)return say("This browser has no full screen. Add the game to your home screen.");goFull()}
+$("full").onclick=toggleFull;
+// Esc leaves full screen without always reaching the page, so pause when a PC player drops out of it
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&run&&isDesk())pause()});
 let W=800;
 const tall=matchMedia("(orientation:portrait) and (pointer:coarse)");
 addEventListener("contextmenu",e=>e.preventDefault());
@@ -305,6 +317,7 @@ function menuKey(e){const m=$("menu");
  if(e.code=="Escape"&&menuOpts.esc){e.preventDefault();menuOpts.esc()}
  else if(e.code=="KeyR"&&menuOpts.retry){e.preventDefault();retry()}}
 addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=KEYS[e.code];setKb(true);
+ if(e.code=="KeyV"){e.preventDefault();if(!e.repeat)toggleFull();return}
  if(run){if(e.code=="Escape"){e.preventDefault();if(!e.repeat)pause()}else if(e.code=="KeyR"){e.preventDefault();if(!e.repeat)retry()}else if(k){e.preventDefault();if(!e.repeat)press(k)}return}
  if(k&&!e.repeat)held[k]=true;menuKey(e)});
 addEventListener("keyup",e=>{const k=KEYS[e.code];if(k)held[k]=false;if(e.code=="Space"&&!$("menu").hidden)e.preventDefault()});
@@ -323,7 +336,7 @@ const TIPS=["The floor is innocent until proven otherwise.","If the ceiling look
 let levelPage=0;
 function levels(page=levelPage){levelPage=Math.max(0,Math.min(19,page));const first=levelPage*25;const items=LEVELS.slice(first,first+25).map((l,j)=>{const i=first+j;return [i<=save.open?`${i+1}. ${l.name}${save.times[i]?` (${save.times[i]}s)`:""}`:`${i+1}. Locked`,()=>i<=save.open&&start(i)]});
  items.push(["◀ Previous 25",()=>levels(levelPage-1)]);items.push([`Page ${levelPage+1} / 20 · Levels ${first+1}–${Math.min(first+25,500)}`,()=>{}]);items.push(["Next 25 ▶",()=>levels(levelPage+1)]);items.push(["Back",home]);menu("Levels",`500 stages · Unlocked through level ${Math.min(save.open+1,500)}`,items,{esc:home})}
-const how=()=>page("Tutorial & controls",`<b>PC KEYBOARD</b><br>Move: A / D or ← / →<br>Jump: Space / W / ↑ (press again for double jump)<br>Slide: S / ↓<br>Teleport: Q · Super Jump: E · Flight: F · Dash: G<br>Time Freeze: T · Grapple: H · Glow Shield: Y<br>Pause / resume: Esc · Retry checkpoint: R<br>Menu navigation: ↑ / ↓, Enter / Space, Esc<br><br><b>TOUCHSCREEN</b><br>Use the left-side arrows to move. Use the right-side Jump, Slide and special-move buttons. Tap Jump twice to double-jump. Rotate your phone to landscape.<br><br><b>SPECIAL MOVES</b><br>Each move has its own 3-charge meter. One charge restores every 15 seconds, up to 3. Flight lasts 3 seconds; Dash is a short burst; Time Freeze lasts 3 seconds; Glow protects against traps for 6 seconds. Super Jump requires you to be standing. Grapple requires a ring ahead within reach. Teleport needs a clear landing spot. A move that cannot activate tells you why and does not spend a charge.<br><br><b>LEARN THE COURSE</b><br>Jump over floor plates and spike pits. Slide beneath low bars and raised crushers. Jump onto stairs to reach upper decks, or travel underneath them. Watch wall slots: they glow before firing blades. Cracked floor collapses after contact. A shaking block may fall—or bluff. Fake floor panels can collapse and reveal a cliff or spikes. Some thorns are harmless; their behaviour can change each attempt. Resting blocks and crushers are solid, but moving ones are dangerous. Touch checkpoint flags to save progress. Reach the yellow exit door to finish the level. There is no time limit.`);
+const how=()=>page("Tutorial & controls",`<b>PC KEYBOARD</b><br>Move: A / D or ← / →<br>Jump: Space / W / ↑ (press again for double jump)<br>Slide: S / ↓<br>Teleport: Q · Super Jump: E · Flight: F · Dash: G<br>Time Freeze: T · Grapple: H · Glow Shield: Y<br>Pause / resume: Esc · Retry checkpoint: R · Full screen: V<br>Menu navigation: ↑ / ↓, Enter / Space, Esc<br><br><b>TOUCHSCREEN</b><br>Use the left-side arrows to move. Use the right-side Jump, Slide and special-move buttons. Tap Jump twice to double-jump. Rotate your phone to landscape.<br><br><b>SPECIAL MOVES</b><br>Each move has its own 3-charge meter. One charge restores every 15 seconds, up to 3. Flight lasts 3 seconds; Dash is a short burst; Time Freeze lasts 3 seconds; Glow protects against traps for 6 seconds. Super Jump requires you to be standing. Grapple requires a ring ahead within reach. Teleport needs a clear landing spot. A move that cannot activate tells you why and does not spend a charge.<br><br><b>LEARN THE COURSE</b><br>Jump over floor plates and spike pits. Slide beneath low bars and raised crushers. Jump onto stairs to reach upper decks, or travel underneath them. Watch wall slots: they glow before firing blades. Cracked floor collapses after contact. A shaking block may fall—or bluff. Fake floor panels can collapse and reveal a cliff or spikes. Some thorns are harmless; their behaviour can change each attempt. Resting blocks and crushers are solid, but moving ones are dangerous. Touch checkpoint flags to save progress. Reach the yellow exit door to finish the level. There is no time limit.`);
 const legal=()=>page("Credits and legal","Made with Phaser 3 (MIT licence). Font: Barlow Condensed (OFL). Privacy: progress and settings are stored only on your device. Terms: [publisher name], [contact email] and legal review are still needed before release.");
 function stopReplay(){clearInterval(ghost);ghost=null;P=replayBack;dead()}
 let replayBack;
@@ -333,9 +346,9 @@ function menu(title,text,items,opts={}){run=false;skipLoad=null;menuOpts=opts;me
  if(kbUsed)(m.querySelector(".main")||m.querySelector("button"))?.focus({preventScroll:true})}
 const retry=()=>{respawn();go()};
 const go=()=>{$("menu").hidden=true;for(const k in tapped)delete tapped[k];run=true};
-const home=()=>{$("menu").onclick=null;clearTimeout(loadT);clearInterval(ghost);ghost=null;menu("Escape Death",`Think fast. Move smart. Deaths so far: ${save.deaths}`,[[save.open?"Continue":"Play",()=>start(save.open)],["Levels",levels],["Special moves",moves],["Tutorial & PC controls",how],["Setup",settings],["Credits and legal",legal]])};
+const home=()=>{$("menu").onclick=null;clearTimeout(loadT);clearInterval(ghost);ghost=null;menu("Escape Death",`Think fast. Move smart. Deaths so far: ${save.deaths}`,[[save.open?"Continue":"Play",()=>start(save.open)],["Levels",levels],["Special moves",moves],["Tutorial & PC controls",how],["Setup",settings],["Full screen",toggleFull],["Credits and legal",legal]])};
 const pause=()=>menu("Paused","Esc resumes. R retries from the checkpoint. A/D move, Space jumps twice, S slides.",[["Resume",go],["Retry checkpoint",retry],["Restart level",()=>start(level)],["Tutorial & controls",how],["Main menu",home]],{esc:go,retry:1});
-function lock(){if(!isDesk()&&matchMedia("(pointer:coarse)").matches)try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock("landscape")).catch(()=>{})}catch(e){}}
+function lock(){if(isDesk()||matchMedia("(pointer:coarse)").matches)goFull()}
 let loadT,deathsAt=0;
 function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpY=G;cpN=0;time=0;deathsAt=save.deaths;MOVES.forEach(([k])=>{charges[k]=3;recharge[k]=0});respawn();
  const begin=()=>{clearTimeout(loadT);skipLoad=null;$("menu").onclick=null;say(L.name);go()};
@@ -345,6 +358,7 @@ function start(i){lock();clearTimeout(loadT);level=i;L=LEVELS[i];cp=60;cpY=G;cpN
 function respawn(){P={x:cp,y:cpY??G,vx:0,vy:0,ground:true,jumps:0,slide:0,dash:0,fly:0,glide:0,safe:.6,face:1,step:0};
  plats=L.p.map(([x,w,c])=>({x,w,c,t:null,dy:0}));B=L.b.map(([a,b,top,bot,f])=>({a,b,top,bot,f,t:null,dy:0}));
  traps=L.t.map(([type,x,bait,camo])=>({type,x,bait,camo,t:null,real:Math.random()<.6,h:0,off:0,dir:1,wait:0,d:.35+Math.random()*.3}));
+ for(const t of traps)if(t.type=="pit"||t.type=="sneak"||t.type=="runner")t.real=Math.random()<.8;
  // which decks and floating blocks are fake changes every attempt
  decks=L.s.filter(d=>d[4]&&d[2]===d[3]).map(d=>({d,armed:Math.random()<.4,t:null,down:false}));
  for(const b of B)if(b.bot<G&&Math.random()<.3)b.f=b.fake=1;clock=0;trail=[]}
@@ -358,6 +372,9 @@ const fallY=t=>{const d=t.real?Math.max(0,t.t-t.d)*L.spd:0;return Math.min(G-60,
 const waveAt=x=>{const a=clock*2-x*.015;return{s:Math.sin(a),rising:Math.cos(a)>0}};
 function hazard(t){const x=t.x,on=t.t!==null;
  switch(t.type){
+  case"pit":return on&&t.t>.14&&t.t<1.6?[x,G-4,60,8]:null;
+  case"sneak":return on&&t.t>.16&&t.t<1.3?[x,G-20,44,20]:null;
+  case"runner":return on&&t.t>.15&&t.t<1.4?[x-Math.min(70,(t.t-.15)*140),G-18,36,18]:null;
   case"pend":{const a=Math.sin(clock*2);return{x:x+230*Math.sin(a),y:G-260+230*Math.cos(a),r:22}}
   case"zap":return clock%2.2<1?[x,G-10,90,10]:null;
   case"crush":{const p=clock%2.4,k=p<1.4?0:p<1.6?(p-1.4)*5:p<2?1:(2.4-p)*2.5;return[x,G-330,60,200+130*k]}
@@ -386,6 +403,7 @@ function hazard(t){const x=t.x,on=t.t!==null;
 function think(t,dt,tdt){const x=t.x,fire=()=>{t.t=0;tone(900,.08,"square",.06)};
  if(t.t===null){
   if(PLATES.has(t.type)){if(P.ground&&P.y===G&&Math.abs(P.x-x)<20){fire();for(const o of traps)if(o.type=="popup"&&o.bait===x)o.t=0}}
+  else if(t.type=="pit"||t.type=="sneak"||t.type=="runner"){if(t.real&&P.y>G-80&&x>P.x&&x-P.x<t.bait)fire()}
   else if(t.type=="block"){if(x-P.x<170&&x>P.x-20)fire()}
   else if(t.type=="blade"){if(x-P.x<450)t.t=0}
   else if(t.type=="sblade"){if(x-P.x<450)fire()}
@@ -426,7 +444,7 @@ const popSnd=new Audio("assets/death-pop.mp3"),laughSnd=new Audio("assets/death-
 popSnd.onended=()=>{if(!document.hidden&&save.opt.sfx)laughSnd.play().catch(()=>{})};
 function stopDeathSound(){for(const a of[popSnd,laughSnd])try{a.pause();a.currentTime=0}catch(e){}}
 function laugh(){if(!save.opt.sfx||sfxLevel()<=0)return;try{stopDeathSound();popSnd.volume=laughSnd.volume=Math.min(1,.9*sfxLevel());popSnd.play().catch(()=>{})}catch(e){}}
-const KIND={sblock:"stab",block:"burst",drop:"burst",crush:"burst",blade:"burst",dart:"burst",pend:"burst",spike:"stab",spike2:"stab",thorn:"stab",maybe:"stab",teeth:"stab",spear:"stab",star:"stab",laser:"burn",fire:"burn",zap:"burn",wave:"stab",ceil:"stab",popup:"stab",smart:"burst",coin:"burst",sdart:"burst",sblade:"burst",slaser:"burn",wall:"stab"};
+const KIND={pit:"stab",sneak:"stab",runner:"stab",sblock:"stab",block:"burst",drop:"burst",crush:"burst",blade:"burst",dart:"burst",pend:"burst",spike:"stab",spike2:"stab",thorn:"stab",maybe:"stab",teeth:"stab",spear:"stab",star:"stab",laser:"burn",fire:"burn",zap:"burn",wave:"stab",ceil:"stab",popup:"stab",smart:"burst",coin:"burst",sdart:"burst",sblade:"burst",slaser:"burn",wall:"stab"};
 function kill(kind,h){const x=P.x,y=P.y,mid=y-(P.slide?18:38),clamp=Phaser.Math.Clamp;
  const d={kind,t:0,bits:[],px:x,py:mid};P.dead=d;P.hook=0;P.vx=0;
  if(h){d.px=Array.isArray(h)?clamp(x,h[0],h[0]+h[2]):h.x;d.py=Array.isArray(h)?clamp(mid,h[1],h[1]+h[3]):h.y}
@@ -570,13 +588,16 @@ function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o
    if(t.camo&&!on){g.fillStyle(mix(th.fill,th.edge,.55)).fillRect(x-18,G,36,4);g.lineStyle(1,th.acc,.8).lineBetween(x-18,G,x-18,G+6).lineBetween(x+18,G,x+18,G+6)}else g.fillStyle(0x8a5a6a).fillRect(x-18,G-3,36,3);
    if(t.bait&&!on){const y=G-24+Math.sin(time*5)*4;g.fillStyle(0xffd23f).fillCircle(x,y,9);g.lineStyle(2,0xfff1e6).strokeCircle(x,y,5)}}
   switch(t.type){
+   case"pit":if(h){g.fillStyle(0x0b0718).fillRect(x,G-4,60,100);g.fillStyle(RED);tri(x,G+34,5,12,18)}break;
+   case"sneak":if(h){g.fillStyle(RED);tri(h[0],G,4,11,20)}break;
+   case"runner":if(h){g.fillStyle(RED);tri(h[0],G,3,12,18)}break;
    case"wall":{const y=t.bait-40,lit=on&&t.t<.45;if(!on)break;g.fillStyle(th.fill,.85).fillRect(x,t.bait-112,26,112);g.fillStyle(th.edge).fillRect(x-3,t.bait-116,32,6);
     g.fillStyle(0x0b0718).fillRect(x,y-22,5,40);if(lit){g.fillStyle(RED,blink?1:.5).fillRect(x-2,t.lane-6,8,12);g.lineStyle(2,RED,.7).lineBetween(x-70,t.lane,x,t.lane)}if(h){if(t.camo=="spear"){g.fillStyle(0xfff1e6).fillRect(h.x,h.y-3,48,6).fillTriangle(h.x,h.y-9,h.x,h.y+9,h.x-16,h.y)}else saw(h.x,h.y,t.t*14,14)}break}
    case"sblock":if(h){const[a,y,w,d]=h;g.fillStyle(th.fill).fillRect(a,y,w,d);g.fillStyle(RED);for(let i=0;i<4;i++)g.fillTriangle(a+i*10,y+d,a+i*10+10,y+d,a+i*10+5,y+d+12)}break;
    case"star":g.lineStyle(9,RED).lineBetween(x-11,h.y-11,x+11,h.y+11).lineBetween(x-11,h.y+11,x+11,h.y-11);break;
    case"teeth":{const[w,y,d]=t.bait;g.fillStyle(RED);for(let a=0;a<w;a+=20)g.fillTriangle(x+a,y,x+a+20,y,x+a+10,y+14*d);break}
    case"thorn":{const p=(clock+x%3)%2.4;g.fillStyle(FLAT?0xffd23f:0xc2185b);tri(x,G,5,12,p<1.1?14:p>1.9&&blink?9:4);break}
-   case"maybe":g.fillStyle(FLAT?0xffd23f:0xc2185b);tri(x,G,5,12,14);break;
+   case"maybe":if(x-P.x>120)break;g.fillStyle(FLAT?0xffd23f:0xc2185b);tri(x,G,5,12,14);break;
    case"wave":{const{s,rising}=waveAt(x);g.fillStyle(s>.35?RED:FLAT?0xc9a000:0xc2185b);tri(x,G,5,12,s>.35?14:rising&&s>-.45?8:3);break}
    case"spear":if(h){g.fillStyle(0xfff1e6).fillRect(h[0]+4,G-56,6,56);g.fillTriangle(h[0],G-54,h[0]+14,G-54,h[0]+7,G-72)}else if(warn){g.fillStyle(0xfff1e6).fillTriangle(x+100,G,x+114,G,x+107,G-10);if(blink)g.lineStyle(2,RED).strokeRect(x+100,G-70,14,70)}break;
    case"sdart":g.fillStyle(0x8a5a6a).fillRect(x-2,G-24,4,24);
@@ -589,7 +610,7 @@ function draw(g){const cam=S.cameras.main.scrollX,th=themeFor(level),shiver=o=>o
    case"zap":g.fillStyle(h?0x35f2ff:clock%2.2>1.7&&blink?0xfff1e6:0x2a5a70).fillRect(x,G-(h?10:3),90,h?10:3);break;
    case"crush":{const p=clock%2.4,s=p>.9&&p<1.4?Math.sin(time*90)*3:0;g.fillStyle(0x120c24).fillRect(h[0]+s,h[1],h[2],h[3]);g.fillStyle(RED).fillRect(x+s,h[1]+h[3]-6,60,6);break}
    case"fire":g.fillStyle(0x120c24).fillRect(x-4,G-6,38,6);if(h)g.fillStyle(0xffd23f).fillTriangle(x,G,x+30,G,x+15,G-125);else if((clock+(t.bait||0))%2>1.5)g.fillStyle(blink?0xffd23f:0xff8a4c).fillCircle(x+15,G-10,6);break;
-   case"spike":case"spike2":g.fillStyle(RED);tri(x,t.type=="spike"?G:G-140,3,20,22);break;
+   case"spike":case"spike2":if(x-P.x>120)break;g.fillStyle(RED);tri(x,t.type=="spike"?G:G-140,3,20,22);break;
    case"hang":g.fillStyle(0x120c24).fillRect(...h);g.fillStyle(RED).fillRect(x,h[1]+h[3]-8,40,8);break;
    case"ceil":{g.fillStyle(0x120c24).fillRect(x-4,G-158,58,8);g.fillStyle(RED,on&&t.t<.45&&blink?1:.45);const len=h?105:warn||on&&t.t<.45?18:4;if(h)g.fillRect(x+4,G-150,3,80).fillRect(x+24,G-150,3,80).fillRect(x+43,G-150,3,80);for(let i=0;i<3;i++)g.fillTriangle(x+i*17,G-150+(h?75:0),x+i*17+16,G-150+(h?75:0),x+i*17+8,G-150+(h?len:len));if(on&&t.t<.45&&blink)g.lineStyle(2,RED).strokeRect(x,G-150,50,105);break}
    case"popup":if(h){g.fillStyle(RED);tri(x,G,5,12,18)}else{g.fillStyle(on&&blink?RED:0x8a5a6a,on?1:.6).fillRect(x,G-3,60,3)}break;
