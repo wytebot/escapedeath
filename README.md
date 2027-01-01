@@ -42,7 +42,7 @@ Play in landscape orientation. Use the on-screen left/right movement, jump, slid
 
 ## Audio
 
-`bg-music.mp3` loops and stops when the app is hidden. `click.mp3` plays on buttons. Every death plays `death-pop.mp3` (balloon burst) then `death-laugh.mp3`. Files were supplied by the project owner and trimmed; keep their source and licence details for release. No advertising code is included.
+`bg-music.mp3` loops and stops when the app is hidden. `click.mp3` plays on buttons. Every death plays `death-pop.mp3` (balloon burst) then `death-laugh.mp3`. Files were supplied by the project owner and trimmed; keep their source and licence details for release.
 
 ## Difficulty, traps and biomes
 
